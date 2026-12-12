@@ -599,6 +599,39 @@ static int send_launch_app(atv_sess_t *s, const char *target, int is_url) {
     return 0;
 }
 
+/* A Media Control command (_mcc); skip_s != 0 adds SkipBy's seconds. 0 sent and accepted, 1 the
+ * Apple TV answered with an error (_em: no app playing, say; the session stays), -1 the session
+ * failed (closed). */
+static int send_media_cmd(atv_sess_t *s, int mcc, int skip_s) {
+    uint32_t xid = s->next_xid++;
+    opack_buf_t op;
+    opack_init(&op);
+    opack_dict_start(&op, 4);
+    opack_str(&op, "_i");
+    opack_str(&op, "_mcc");
+    opack_str(&op, "_t");
+    opack_int(&op, COMP_MSG_REQUEST);
+    opack_str(&op, "_x");
+    opack_int(&op, xid);
+    opack_str(&op, "_c");
+    opack_dict_start(&op, skip_s ? 2 : 1);
+    opack_str(&op, "_mcc");
+    opack_int(&op, mcc);
+    if (skip_s) {
+        opack_str(&op, "_skpS");
+        opack_double(&op, (double)skip_s);
+    }
+
+    opack_doc_t doc;
+    int root = -1;
+    uint8_t rx_plain[1024];
+    if (sess_send_opack_req(s, &op, xid, &doc, &root, rx_plain, sizeof(rx_plain)) != 0) {
+        sess_close(s);
+        return -1;
+    }
+    return opack_dict_get(&doc, root, "_em") ? 1 : 0;
+}
+
 /* Query attention/power state: returns 1 (asleep), 2/3/4 (awake), or -1 on error. */
 static int fetch_attention_state(atv_sess_t *s) {
     uint32_t xid = s->next_xid++;
@@ -1066,6 +1099,37 @@ int main(int argc, char **argv) {
                 const char *bundle = atv_resolve_app(arg);
                 if (bundle) send_launch_app(s, bundle, 0);
                 else printf("[-] %s: unknown app '%s'\n", ID, arg);
+            }
+            continue;
+        }
+
+        /* App Switcher: two Home clicks back to back, as a double press of the Siri Remote's TV
+         * button: one key or screen button for it on any remote */
+        int is_switcher = plg_streq(m.command, "AppSwitcher");
+        const atv_media_map_t *media = is_switcher ? NULL : atv_map_media(m.command);
+        if (is_switcher || media) {
+            if (!plg_once(&m)) continue; /* one request each: holds and releases add nothing */
+            atv_sess_t *s = NULL;
+            if (sess_connect(m.host, cfg_port, &s) != 0) continue;
+            if (s->held_cmd != HID_UNKNOWN) {
+                send_hid_event(s, s->held_cmd, COMP_BTN_UP);
+                s->held_cmd = HID_UNKNOWN;
+            }
+            if (is_switcher) {
+                for (int i = 0; i < 2; i++) {
+                    if (send_hid_event(s, HID_HOME, COMP_BTN_DOWN) != 0 ||
+                        send_hid_event(s, HID_HOME, COMP_BTN_UP) != 0) break;
+                }
+                continue;
+            }
+            int r = send_media_cmd(s, media->mcc, media->skip_s);
+            if (r == 1 && media->mcc == MCC_PLAY) {
+                /* nothing to resume through Media Control: the toggle starts what is selected
+                 * (Pause gets no such fallback: on nothing playing the toggle would start it) */
+                if (send_hid_event(s, HID_PLAY_PAUSE, COMP_BTN_DOWN) == 0)
+                    send_hid_event(s, HID_PLAY_PAUSE, COMP_BTN_UP);
+            } else if (r == 1 && s_debug) {
+                printf("[d] %s: %s: the Apple TV declined it\n", ID, m.command);
             }
             continue;
         }

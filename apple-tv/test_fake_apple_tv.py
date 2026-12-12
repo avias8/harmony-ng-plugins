@@ -18,6 +18,11 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 from fake_ws import Plugin, check, failures, wait_for  # noqa: E402
 
+
+def check_seen(name, cond, seen):
+    """check(), naming what the fake Apple TV received when it fails"""
+    check(name if cond else f'{name} (got {seen})', cond)
+
 BIN, WORK = sys.argv[1], sys.argv[2]
 
 # =========================================================================
@@ -319,6 +324,12 @@ def opack_unpack(data):
             v = int.from_bytes(data[pos:pos + n], 'little')
             objs.append(v)
             return v, pos + n
+        if t == 0x35:
+            v = struct.unpack('<f', data[pos:pos + 4])[0]
+            return v, pos + 4
+        if t == 0x36:
+            v = struct.unpack('<d', data[pos:pos + 8])[0]
+            return v, pos + 8
         if 0x40 <= t <= 0x60:
             n = t - 0x40
             s = data[pos:pos + n].decode()
@@ -398,6 +409,7 @@ class FakeAppleTV:
         self.pk = ed_pubkey(self.sk)
         self.paired_clients = {}  # client_id -> client_ltpk
         self.attention_state = 3  # 3 = Awake, 1 = Asleep
+        self.mcc_error = False  # answer _mcc with an error (_em), as with no app playing
         self.events = queue.Queue()
         self.srv = socket.socket()
         self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -528,7 +540,10 @@ class FakeAppleTV:
                     elif content.get('_hidC') == 13:
                         self.attention_state = 3
 
-                rplain = opack_pack({'_t': 3, '_x': xid, '_c': resp_c})
+                resp = {'_t': 3, '_x': xid, '_c': resp_c}
+                if cmd == '_mcc' and self.mcc_error:
+                    resp['_em'] = 'No media player'
+                rplain = opack_pack(resp)
                 rhdr = bytes([8]) + (len(rplain) + 16).to_bytes(3, 'big')
                 tnonce = tx_ctr.to_bytes(12, 'little')
                 tx_ctr += 1
@@ -646,6 +661,46 @@ check('app:netflix launches bundleID', ev and ev[0] == '_launchApp' and ev[1].ge
 p.send('https://tv.apple.com/show/test', action='tap', host='127.0.0.1', port=0)
 ev = tv1.next_event()
 check('deep link uses _urlS', ev and ev[0] == '_launchApp' and ev[1].get('_urlS') == 'https://tv.apple.com/show/test')
+
+# 7b. App Switcher and Media Control: discrete Play/Pause, Stop as Pause, SkipBy seconds
+p.send('AppSwitcher', action='tap', host='127.0.0.1', port=0)
+evs = [tv1.next_event() for _ in range(4)]
+check_seen('AppSwitcher sends Home down, up, down, up',
+      all(e and e[0] == '_hidC' and e[1]['_hidC'] == 7 for e in evs) and
+      [e[1]['_hBtS'] for e in evs] == [1, 2, 1, 2], str(evs))
+p.send('AppSwitcher', action='release', host='127.0.0.1', port=0)
+check('AppSwitcher release sends nothing', tv1.next_event(timeout=0.2) is None)
+
+for name, want in (('Play', 1), ('Pause', 2), ('Stop', 2), ('NextTrack', 3), ('PreviousTrack', 4)):
+    p.send(name, action='tap', host='127.0.0.1', port=0)
+    ev = tv1.next_event()
+    check_seen(f'{name} sends _mcc {want}', ev and ev[0] == '_mcc' and ev[1].get('_mcc') == want and '_skpS' not in ev[1], str(ev))
+check('Play/Pause send no HID toggle', tv1.next_event(timeout=0.2) is None)
+
+for name, secs in (('SkipForward', 10.0), ('SkipBackward', -10.0), ('SkipBack', -10.0)):
+    p.send(name, action='press', host='127.0.0.1', port=0)
+    ev = tv1.next_event()
+    check_seen(f'{name} sends SkipBy {secs:+.0f} s', ev and ev[0] == '_mcc' and ev[1].get('_mcc') == 7 and ev[1].get('_skpS') == secs, str(ev))
+    p.send(name, action='release', host='127.0.0.1', port=0)
+check('skip releases send nothing', tv1.next_event(timeout=0.2) is None)
+
+p.send('FastForward', action='tap', host='127.0.0.1', port=0)
+ev1, ev2 = tv1.next_event(), tv1.next_event()
+check_seen('FastForward stays the HID page key', ev1 and ev1[0] == '_hidC' and ev1[1]['_hidC'] == 18 and ev2 and ev2[1]['_hBtS'] == 2, str((ev1, ev2)))
+
+tv1.mcc_error = True
+p.send('Play', action='tap', host='127.0.0.1', port=0)
+ev_m, ev_d, ev_u = tv1.next_event(), tv1.next_event(), tv1.next_event()
+check_seen('Play declined: falls back to the PlayPause toggle',
+      ev_m and ev_m[0] == '_mcc' and ev_d and ev_d[0] == '_hidC' and ev_d[1]['_hidC'] == 14 and ev_d[1]['_hBtS'] == 1 and
+      ev_u and ev_u[1]['_hBtS'] == 2, str((ev_m, ev_d, ev_u)))
+p.send('Pause', action='tap', host='127.0.0.1', port=0)
+ev_m = tv1.next_event()
+check('Pause declined: no toggle (it would start playback)', ev_m and ev_m[0] == '_mcc' and tv1.next_event(timeout=0.2) is None)
+p.send('Select', action='tap', host='127.0.0.1', port=0)
+ev1, ev2 = tv1.next_event(), tv1.next_event()
+check_seen('the session survives a declined command', ev1 and ev1[0] == '_hidC' and ev1[1]['_hidC'] == 6 and ev2 and ev2[1]['_hBtS'] == 2, str((ev1, ev2)))
+tv1.mcc_error = False
 
 # 8. PowerToggle via FetchAttentionState + PowerOff / PowerOn
 p.send('PowerToggle', action='tap', host='127.0.0.1', port=0)
