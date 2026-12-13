@@ -26,8 +26,10 @@ import hashlib
 import json
 import os
 import sys
+import tarfile
 
-BASE = 'https://github.com/iranl/harmony-ng-plugins'
+# Published assets live in the repository running the release workflow.
+BASE = 'https://github.com/' + os.environ.get('GITHUB_REPOSITORY', 'avias8/harmony-ng-plugins')
 RELEASE_KEYS = ('version', 'download_url', 'sha256', 'min_harmony_version')
 TIME64 = 'v4-time64'
 
@@ -77,6 +79,24 @@ def add_time64(entry, prev, block):
     return placed
 
 
+def apple_tv_metadata(entry, archive):
+    """The desktop updater requires explicit v4 identity and real unpacked size.
+    Do not advertise a stale binary/manifest as the version in the checkout."""
+    with tarfile.open(archive, 'r:gz') as tar:
+        files = [m for m in tar if m.isfile()]
+        if sorted(m.name for m in files) != ['bin/apple_tv', 'manifest.json']:
+            raise ValueError('Unexpected files in Apple TV archive')
+        manifest = json.load(tar.extractfile('manifest.json'))
+        for key in ('id', 'version', 'kind', 'homepage'):
+            if manifest.get(key) != entry.get(key):
+                raise ValueError(f'Apple TV archive differs from catalog: {key}')
+        if manifest.get('platform', 'v4') != 'v4' or manifest.get('kind') != 'device':
+            raise ValueError('Expected a v4 Apple TV device plugin')
+        entry['platform'] = 'v4'
+        entry['download_bytes'] = os.path.getsize(archive)
+        entry['unpacked_bytes'] = sum(m.size for m in files)
+
+
 def main():
     root, archives = sys.argv[1], sys.argv[2]
     repo_path = os.path.join(root, 'repository.json')
@@ -92,11 +112,13 @@ def main():
         if not os.path.isfile(archive):
             sys.exit(f'missing archive {archive}')
         # min_harmony_version too: an older Hub decides before it downloads the archive
-        entry = {k: m[k] for k in ('id', 'name', 'version', 'min_harmony_version', 'author', 'description') if k in m}
-        entry['homepage'] = f'{BASE}/tree/main/{pid}'
+        entry = {k: m[k] for k in ('id', 'kind', 'name', 'version', 'min_harmony_version', 'author', 'description') if k in m}
+        entry['homepage'] = m.get('homepage') or f'{BASE}/tree/main/{pid}'
         entry['download_url'] = f'{BASE}/releases/download/{pid}-v{m["version"]}/{pid}-plugin.tar.gz'
         with open(archive, 'rb') as f:
             entry['sha256'] = hashlib.sha256(f.read()).hexdigest()
+        if pid == 'apple-tv':
+            apple_tv_metadata(entry, archive)
         if 'device_definition' in m:
             entry['device_definition'] = m['device_definition']
         placed = place_release(entry, previous.get(pid))
@@ -111,6 +133,9 @@ def main():
             block['platform'] = TIME64
             placed = add_time64(placed, previous.get(pid), block)
         plugins.append(placed)
+    if BASE == 'https://github.com/avias8/harmony-ng-plugins':
+        repo['repo_name'] = 'Harmony-NG plugins by avias8'
+        repo['homepage'] = BASE
     repo['plugins'] = plugins
     with open(repo_path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(repo, f, indent=2, ensure_ascii=False)

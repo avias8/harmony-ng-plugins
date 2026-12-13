@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """gen_repository.py keeps the release every Hub runs at the top level and the releases that need
 a newer Harmony-NG in "next": run from run_host_tests.sh."""
+import io
+import json
 import os
+from pathlib import Path
+import tarfile
+import tempfile
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -48,4 +53,27 @@ for e in (p1, p2, p3):
             same_min = [b for b in e['next'] if 'platform' not in b and b.get('min_harmony_version') == n.get('min_harmony_version')]
             ref = same_min[0] if same_min else e
             assert gr.version_tuple(n['version']) <= gr.version_tuple(ref['version']), (n, ref)
+# Verify the Apple TV fields that Setup uses when it advances its bundled pin.
+with tempfile.TemporaryDirectory() as tmp:
+    archive = Path(tmp) / "apple-tv-plugin.tar.gz"
+    source = Path(__file__).resolve().parents[1] / "apple-tv" / "manifest.json"
+    raw = source.read_bytes()
+    manifest = json.loads(raw)
+    with tarfile.open(archive, "w:gz") as tar:
+        for path, data in (("manifest.json", raw), ("bin/apple_tv", b"test")):
+            member = tarfile.TarInfo(path)
+            member.size = len(data)
+            tar.addfile(member, io.BytesIO(data))
+    entry = {k: manifest[k] for k in ("id", "kind", "version", "homepage")}
+    gr.apple_tv_metadata(entry, archive)
+    assert entry["kind"] == "device" and entry["platform"] == "v4"
+    assert entry["download_bytes"] == archive.stat().st_size
+    assert entry["unpacked_bytes"] == len(raw) + 4
+    try:
+        gr.apple_tv_metadata(dict(entry, version="0.0.0"), archive)
+    except ValueError as e:
+        assert "version" in str(e)
+    else:
+        raise AssertionError("mismatched Apple TV archive accepted")
+
 print('[+] gen_repository top level and next releases: all checks passed')
