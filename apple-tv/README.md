@@ -13,7 +13,17 @@ Native C daemon that controls **Apple TV HD and Apple TV 4K (tvOS 13 and later)*
 - **Network pairing and remote keys** (Hubs with network device pairing): found on the network over mDNS, connected while an activity uses it, takes over the keys and activity steps of an infrared Apple TV it replaces, and maps the remote's keys (Menu opens Home, Exit goes back) with an App Switcher button on screen remotes.
 - **App & deep-link launching**: Launch built-in aliases (`app:youtube`, `app:netflix`, `app:prime`, `app:disney`, `app:plex`, `app:spotify`, `app:appletv`, `app:music`, `app:infuse`, `app:hulu`, `app:max`), any bundle ID (`app:com.example.app`), or URL (`https://...`).
 
-## Setup & Pairing
+## Pair in Harmony-NG Setup
+
+1. Wake the Apple TV. Connect it and the Hub to the same local network.
+2. In Setup, choose **Apple TV** under devices and install the plugin if prompted.
+3. Enter its IP address from **Settings > Network** or its local hostname. Setup discovers the Companion port automatically. If you know the port and discovery is unavailable, enter it under **More settings**.
+4. Select **Pair with Apple TV** and type all four digits shown on the television, including any leading zero. Save the device once pairing succeeds.
+5. Test **Home**. If you changed the address or port during pairing, start pairing again for that Apple TV.
+
+The Hub stores pairing credentials separately from the device settings. A different plugin with the same `apple-tv` id may use an incompatible pairing format. This update does not migrate private Companion credentials.
+
+## Pair in the Hub web interface
 1. Ensure your Apple TV is awake and on the same local network as the Harmony-NG Hub (for automatic mDNS port discovery).
 2. Add an **Apple TV** device (or use the **Apple TV** template) and enter its **Hostname / IP Address**. Leave **Companion Port** at `0` for mDNS auto-discovery.
 3. Click **Pair with Apple TV** in the Hub UI and enter the **4-digit PIN** displayed on the Apple TV screen.

@@ -593,10 +593,16 @@ class FakeMDNS:
 
 
 tv1 = FakeAppleTV(pin='4242', atv_id='ATV-LIVING')
-tv2 = FakeAppleTV(pin='7788', atv_id='ATV-BEDROOM')
+tv2 = FakeAppleTV(pin='0788', atv_id='ATV-BEDROOM')
 mdns = FakeMDNS('fakeatv.local', tv1.port)
 
 p = Plugin(BIN, WORK, 'apple-tv', env_extra={'ATV_MDNS_ADDR': '127.0.0.1', 'ATV_MDNS_PORT': str(mdns.port)})
+
+for invalid in (-1, 65536):
+    p.clear_status()
+    p.send('Pair', action='start_pair', host='127.0.0.1', port=invalid)
+    st = p.status(timeout=5)
+    check('invalid port rejected', st and not st['ok'] and 'port' in st['message'])
 
 # 1. Wrong PIN rejection (using mDNS port=0 discovery)
 p.clear_status()
@@ -722,7 +728,18 @@ p.send('Pair', action='start_pair', host='localhost', port=tv2.port)
 st = p.status(timeout=5)
 check('tv2 start_pair ok', st and st['ok'] and st['stage'] == 'pin')
 p.clear_status()
-p.send('Pair', action='finish_pair', host='localhost', pin='7788')
+# A stale desktop prompt must not finish the other TV's active session.
+for host, port, code, reason in [
+        ('127.0.0.1', tv2.port, '0788', 'different host'),
+        ('localhost', tv1.port, '0788', 'different port'),
+        ('localhost', tv2.port, '788', 'short PIN'),
+        ('localhost', tv2.port, '07ab', 'non-numeric PIN')]:
+    p.clear_status()
+    p.send('Pair', action='finish_pair', host=host, port=port, pin=code)
+    st = p.status(timeout=5)
+    check('reject ' + reason, st and not st['ok'] and st['stage'] == 'error')
+p.clear_status()
+p.send('Pair', action='finish_pair', host='localhost', port=tv2.port, pin='0788')
 st = p.status(timeout=5)
 check('tv2 finish_pair ok', st and st['ok'] and st['stage'] == 'done')
 

@@ -688,6 +688,10 @@ static void do_start_pair(const char *host, int cfg_port) {
         plg_status(ID, 0, "start_pair", "error", "Apple TV IP address or host name is required.", "");
         return;
     }
+    if (cfg_port < 0 || cfg_port > 65535) {
+        plg_status(ID, 0, "start_pair", "error", "Use a Companion port from 1 to 65535, or 0 for automatic discovery.", "");
+        return;
+    }
     int port = resolve_target_port(host, cfg_port, cfg_port <= 0);
     if (port <= 0) {
         plg_status(ID, 0, "start_pair", "error",
@@ -758,14 +762,21 @@ static void do_start_pair(const char *host, int cfg_port) {
     plg_status(ID, 1, "start_pair", "pin", "Enter the 4-digit PIN shown on your Apple TV.", "");
 }
 
-static void do_finish_pair(const char *pin) {
+static void do_finish_pair(const char *host, int port, const char *pin) {
     if (s_pair.fd < 0 || plg_mono_ms() > s_pair.until_ms) {
         pair_close();
         plg_status(ID, 0, "finish_pair", "error", "Pairing session expired; start pairing again.", "");
         return;
     }
-    if (!pin || !pin[0]) {
-        plg_status(ID, 0, "finish_pair", "error", "PIN code is required.", "");
+    /* A second client can start pairing another TV while Setup is showing a PIN
+     * prompt. Leave that session intact. Legacy clients may omit the target. */
+    if ((host && host[0] && !plg_streq(host, s_pair.host)) ||
+        (port && port != s_pair.port)) {
+        plg_status(ID, 0, "finish_pair", "error", "The pairing target changed. Pair with this Apple TV again.", "");
+        return;
+    }
+    if (!pin || strlen(pin) != 4 || strspn(pin, "0123456789") != 4) {
+        plg_status(ID, 0, "finish_pair", "error", "Enter the four digits shown on the Apple TV.", "");
         return;
     }
 
@@ -1031,7 +1042,7 @@ int main(int argc, char **argv) {
             char pin[32] = {0};
             plg_json_str(buf, "pin", pin, sizeof(pin));
             if (!pin[0]) plg_json_str(buf, "value", pin, sizeof(pin));
-            do_finish_pair(pin);
+            do_finish_pair(m.host, cfg_port, pin);
             continue;
         }
         if (plg_streq(m.action, "start_pair") || plg_streq(m.action, "start") || plg_streq(m.command, "Pair")) {
