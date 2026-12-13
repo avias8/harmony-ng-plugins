@@ -101,8 +101,9 @@ build (content or executable bit): a change to a plugin's source, a shared heade
 or `build_plugins.sh` comes with the binaries `./build_plugins.sh` rebuilt (commit them, not
 `repository.json`).
 
-**Releases** (`release.yml`): bump `version` in a plugin's `manifest.json` and push to `main`
-(or run the workflow by hand). For each plugin version without a release, the workflow
+**Releases** run manually on this fork. A push to `main` builds and tests the code.
+To publish approved versions, review every changed manifest, then choose **Actions →
+Release Plugins → Run workflow** on `main`. For each plugin version without a release, the workflow
 creates the release `<id>-v<version>` with the CI-built `<id>-plugin.tar.gz` and
 `<id>-plugin-v4-time64.tar.gz` (a release without the second archive gets it added). It then rewrites
 `repository.json` from the published assets (download URL and SHA-256, which the Hub checks

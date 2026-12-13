@@ -4,11 +4,8 @@ name: Release Plugins
 # <id>-v<version> with <id>-plugin.tar.gz (v4 Hubs) and <id>-plugin-v4-time64.tar.gz (v4-time64
 # Hubs) built by CI; a release without the v4-time64 archive gets it added. Then rewrites repository.json from the
 # published assets (download_url + SHA-256 the Hub checks) and commits it to main.
-# Bump "version" in a plugin's manifest.json to release it.
+# A manifest bump is source work. Publishing requires an explicit run on main.
 on:
-  push:
-    branches: [main]
-    paths: ['*/manifest.json']
   workflow_dispatch:
 
 concurrency:
@@ -25,7 +22,7 @@ jobs:
   publish:
     name: Publish releases & repository.json
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
