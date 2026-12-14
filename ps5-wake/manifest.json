@@ -1,6 +1,10 @@
 {
   "id": "ps5-wake",
   "name": "PlayStation 5 BT Wake",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.3.0",
   "min_harmony_version": "4.0.0",
   "author": "Harmony-NG Community",

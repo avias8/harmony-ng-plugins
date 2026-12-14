@@ -1,6 +1,10 @@
 {
   "id": "samsung-tv",
   "name": "Samsung Smart TV (Tizen)",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.2.0",
   "author": "Harmony-NG Community",
   "description": "Control Samsung Smart TVs (Tizen, 2016 and later) over the local network: every remote key with holds, apps, text, power state, and Wake-on-LAN for PowerOn.",
