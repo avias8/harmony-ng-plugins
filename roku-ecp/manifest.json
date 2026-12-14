@@ -1,6 +1,10 @@
 {
   "id": "roku-ecp",
   "name": "Roku ECP Controller",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.2.2",
   "author": "Harmony-NG Community",
   "description": "Control Roku streaming boxes and Roku TVs over local Wi-Fi via External Control Protocol (ECP)",
