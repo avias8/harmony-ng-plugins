@@ -1,6 +1,10 @@
 {
   "id": "switch2-wake",
   "name": "Nintendo Switch 2 BT Wake",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.2.0",
   "min_harmony_version": "4.0.0",
   "author": "Harmony-NG Community",

@@ -1,6 +1,10 @@
 {
   "id": "sony-bravia",
   "name": "Sony Bravia TV",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.0.1",
   "author": "Harmony-NG Community",
   "description": "Control Sony Bravia TVs (2013 and later) with their IP control API and a pre-shared key: every remote key, power on and off, HDMI inputs, text, and Wake-on-LAN.",

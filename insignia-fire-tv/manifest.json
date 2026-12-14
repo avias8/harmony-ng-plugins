@@ -1,6 +1,10 @@
 {
   "id": "insignia-fire-tv",
   "name": "Insignia Fire TV",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "0.1.0",
   "author": "Harmony-NG Community",
   "description": "Local Wi-Fi control for Insignia TVs with the Fire TV remote service. PIN pairing, navigation, playback and app shortcuts. Learn infrared power separately.",

@@ -1,6 +1,10 @@
 {
   "id": "android-tv",
   "name": "Android TV / Google TV Remote (v2)",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.4.3",
   "author": "Harmony-NG Community",
   "description": "Control Android TV and Google TV devices over local network via Google TV Remote protocol v2 (TLS/PIN Pairing). PowerOn wakes a TV off the network with Wake-on-LAN.",

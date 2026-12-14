@@ -1,6 +1,10 @@
 {
   "id": "ps5-remote",
   "name": "PlayStation 5 Remote Play",
+  "plugin_api": 1,
+  "kind": "device",
+  "capabilities": ["device.commands"],
+  "permissions": [],
   "version": "1.0.4",
   "min_harmony_version": "4.0.0",
   "author": "Harmony-NG Community",
