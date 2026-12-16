@@ -178,7 +178,7 @@ done
 # 7b. Data-only plugins: manifest.json alone, no binary, "platform": "any" (every Hub platform).
 # One archive serves both platforms, so only the v4 build makes it.
 if [ "$PLATFORM" = v4 ]; then
-    for p in ps3-bd-remote; do
+    for p in ps3-bd-remote ps3; do
         echo "[*] Packaging $p (data only)..."
         python3 -c 'import json,sys; m=json.load(open(sys.argv[1], encoding="utf-8-sig")); sys.exit(0 if m.get("platform") == "any" and not m.get("entrypoint") and not m.get("files") else "data-only plugin: platform any, no entrypoint or files")' \
             "$PLUGINS_ROOT/$p/manifest.json"
