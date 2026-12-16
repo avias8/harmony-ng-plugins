@@ -86,14 +86,6 @@ jobs:
           bash build_plugins.sh
           ls -l dist/
 
-      - name: TEMP print built binaries
-        run: |
-          for f in apple-tv/bin/apple_tv insignia-fire-tv/bin/insignia_fire_tv; do
-            echo "BEGIN-B64 $f $(sha256sum "$f" | cut -d' ' -f1)"
-            base64 -w0 "$f"; echo
-            echo "END-B64 $f"
-          done
-
       - name: Check committed binaries match the sources
         run: |
           # The archives are reproducible; the committed */bin/ files are what a dev install
