@@ -292,18 +292,18 @@
     {
       "id": "apple-tv",
       "name": "Apple TV (Companion Link)",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "min_harmony_version": "4.0.0",
       "author": "Harmony-NG Community",
       "description": "Control Apple TV HD and 4K (tvOS 13+) over local network via Companion Link (4-digit PIN pairing, mDNS port discovery, remote holds, apps, power, Wake-on-LAN). Protocol based on pyatv documentation (pyatv.dev/documentation/, MIT).",
       "homepage": "https://github.com/iranl/harmony-ng-plugins/tree/main/apple-tv",
-      "download_url": "https://github.com/iranl/harmony-ng-plugins/releases/download/apple-tv-v1.0.1/apple-tv-plugin.tar.gz",
-      "sha256": "c2cfe4f99737c4fa0b0db1f155540b27619490b52f037f7bdc16992eb48d7692",
+      "download_url": "https://github.com/iranl/harmony-ng-plugins/releases/download/apple-tv-v1.0.3/apple-tv-plugin.tar.gz",
+      "sha256": "1e5c5ec22bf4c383f6a3533beb4296aa2d1ede3814551c190f8bc290598d5d3d",
       "next": [
         {
-          "version": "1.0.1",
-          "download_url": "https://github.com/iranl/harmony-ng-plugins/releases/download/apple-tv-v1.0.1/apple-tv-plugin-v4-time64.tar.gz",
-          "sha256": "99fc8b5ebca4805eb8fe42934e08e1e0ecb1c210eee523625501332406e585de",
+          "version": "1.0.3",
+          "download_url": "https://github.com/iranl/harmony-ng-plugins/releases/download/apple-tv-v1.0.3/apple-tv-plugin-v4-time64.tar.gz",
+          "sha256": "6415548df2a2d1e6cc3fa66aeb7e223161b7b4af485df8f734abc52a6d4260ec",
           "min_harmony_version": "4.0.0",
           "platform": "v4-time64"
         }
@@ -737,6 +737,250 @@
           {
             "name": "Live TV",
             "keyCode": "PLUGIN:lg-webos:app:livetv"
+          }
+        ]
+      }
+    },
+    {
+      "id": "openwebif",
+      "name": "OpenWebif for Enigma2",
+      "version": "0.1.0",
+      "author": "Maximilian Schaar",
+      "description": "Local Enigma2 remote for trusted LANs. Optional HTTP Basic authentication.",
+      "homepage": "https://github.com/iranl/harmony-ng-plugins/tree/main/openwebif",
+      "download_url": "https://github.com/iranl/harmony-ng-plugins/releases/download/openwebif-v0.1.0/openwebif-plugin.tar.gz",
+      "sha256": "7acd18169753cfd90001726c31c286031b5192b19b0515bbe4ff8887a51713ee",
+      "next": [
+        {
+          "version": "0.1.0",
+          "download_url": "https://github.com/iranl/harmony-ng-plugins/releases/download/openwebif-v0.1.0/openwebif-plugin-v4-time64.tar.gz",
+          "sha256": "54d72400a9f429922d1b1a25e15df3c3d6816d0518535596069131f11e655ff4",
+          "platform": "v4-time64"
+        }
+      ],
+      "device_definition": {
+        "device_type": "enigma2",
+        "display_name": "Enigma2 (OpenWebif)",
+        "config_fields": [
+          {
+            "key": "ip_address",
+            "label": "Receiver IPv4",
+            "type": "string",
+            "placeholder": "192.0.2.10"
+          },
+          {
+            "key": "port",
+            "label": "HTTP port",
+            "type": "number",
+            "default": 80
+          },
+          {
+            "key": "username",
+            "label": "Username (optional)",
+            "type": "string"
+          },
+          {
+            "key": "password",
+            "label": "Password (HTTP Basic, unencrypted)",
+            "type": "password"
+          }
+        ],
+        "default_commands": [
+          {
+            "name": "DirectionUp",
+            "keyCode": "PLUGIN:openwebif:DirectionUp"
+          },
+          {
+            "name": "DirectionDown",
+            "keyCode": "PLUGIN:openwebif:DirectionDown"
+          },
+          {
+            "name": "DirectionLeft",
+            "keyCode": "PLUGIN:openwebif:DirectionLeft"
+          },
+          {
+            "name": "DirectionRight",
+            "keyCode": "PLUGIN:openwebif:DirectionRight"
+          },
+          {
+            "name": "Select",
+            "keyCode": "PLUGIN:openwebif:Select"
+          },
+          {
+            "name": "Exit",
+            "keyCode": "PLUGIN:openwebif:Exit"
+          },
+          {
+            "name": "Menu",
+            "keyCode": "PLUGIN:openwebif:Menu"
+          },
+          {
+            "name": "Info",
+            "keyCode": "PLUGIN:openwebif:Info"
+          },
+          {
+            "name": "Guide",
+            "keyCode": "PLUGIN:openwebif:Guide"
+          },
+          {
+            "name": "Favorites",
+            "keyCode": "PLUGIN:openwebif:Favorites"
+          },
+          {
+            "name": "ChannelUp",
+            "keyCode": "PLUGIN:openwebif:ChannelUp"
+          },
+          {
+            "name": "ChannelDown",
+            "keyCode": "PLUGIN:openwebif:ChannelDown"
+          },
+          {
+            "name": "VolumeUp",
+            "keyCode": "PLUGIN:openwebif:VolumeUp"
+          },
+          {
+            "name": "VolumeDown",
+            "keyCode": "PLUGIN:openwebif:VolumeDown"
+          },
+          {
+            "name": "Mute",
+            "keyCode": "PLUGIN:openwebif:Mute"
+          },
+          {
+            "name": "Red",
+            "keyCode": "PLUGIN:openwebif:Red"
+          },
+          {
+            "name": "Green",
+            "keyCode": "PLUGIN:openwebif:Green"
+          },
+          {
+            "name": "Yellow",
+            "keyCode": "PLUGIN:openwebif:Yellow"
+          },
+          {
+            "name": "Blue",
+            "keyCode": "PLUGIN:openwebif:Blue"
+          },
+          {
+            "name": "Play",
+            "keyCode": "PLUGIN:openwebif:Play"
+          },
+          {
+            "name": "Pause",
+            "keyCode": "PLUGIN:openwebif:Pause"
+          },
+          {
+            "name": "PlayPause",
+            "keyCode": "PLUGIN:openwebif:PlayPause"
+          },
+          {
+            "name": "Stop",
+            "keyCode": "PLUGIN:openwebif:Stop"
+          },
+          {
+            "name": "Record",
+            "keyCode": "PLUGIN:openwebif:Record"
+          },
+          {
+            "name": "Rewind",
+            "keyCode": "PLUGIN:openwebif:Rewind"
+          },
+          {
+            "name": "FastForward",
+            "keyCode": "PLUGIN:openwebif:FastForward"
+          },
+          {
+            "name": "Previous",
+            "keyCode": "PLUGIN:openwebif:Previous"
+          },
+          {
+            "name": "Next",
+            "keyCode": "PLUGIN:openwebif:Next"
+          },
+          {
+            "name": "TV",
+            "keyCode": "PLUGIN:openwebif:TV"
+          },
+          {
+            "name": "Radio",
+            "keyCode": "PLUGIN:openwebif:Radio"
+          },
+          {
+            "name": "Audio",
+            "keyCode": "PLUGIN:openwebif:Audio"
+          },
+          {
+            "name": "Subtitle",
+            "keyCode": "PLUGIN:openwebif:Subtitle"
+          },
+          {
+            "name": "Teletext",
+            "keyCode": "PLUGIN:openwebif:Teletext"
+          },
+          {
+            "name": "Video",
+            "keyCode": "PLUGIN:openwebif:Video"
+          },
+          {
+            "name": "Help",
+            "keyCode": "PLUGIN:openwebif:Help"
+          },
+          {
+            "name": "Back",
+            "keyCode": "PLUGIN:openwebif:Back"
+          },
+          {
+            "name": "Number0",
+            "keyCode": "PLUGIN:openwebif:Number0"
+          },
+          {
+            "name": "Number1",
+            "keyCode": "PLUGIN:openwebif:Number1"
+          },
+          {
+            "name": "Number2",
+            "keyCode": "PLUGIN:openwebif:Number2"
+          },
+          {
+            "name": "Number3",
+            "keyCode": "PLUGIN:openwebif:Number3"
+          },
+          {
+            "name": "Number4",
+            "keyCode": "PLUGIN:openwebif:Number4"
+          },
+          {
+            "name": "Number5",
+            "keyCode": "PLUGIN:openwebif:Number5"
+          },
+          {
+            "name": "Number6",
+            "keyCode": "PLUGIN:openwebif:Number6"
+          },
+          {
+            "name": "Number7",
+            "keyCode": "PLUGIN:openwebif:Number7"
+          },
+          {
+            "name": "Number8",
+            "keyCode": "PLUGIN:openwebif:Number8"
+          },
+          {
+            "name": "Number9",
+            "keyCode": "PLUGIN:openwebif:Number9"
+          },
+          {
+            "name": "PowerOn",
+            "keyCode": "PLUGIN:openwebif:PowerOn"
+          },
+          {
+            "name": "PowerOff",
+            "keyCode": "PLUGIN:openwebif:PowerOff"
+          },
+          {
+            "name": "PowerToggle",
+            "keyCode": "PLUGIN:openwebif:PowerToggle"
           }
         ]
       }

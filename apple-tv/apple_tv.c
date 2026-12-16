@@ -15,6 +15,7 @@
 #include "atv_proto.h"
 
 #define ID "apple-tv"
+#define COMPANION_LINK_NAME "harmony-ng"
 #define MAX_SESSIONS 4
 #define MAX_PORT_CACHE 8
 #define CONNECT_BACKOFF_MS 3000
@@ -156,7 +157,7 @@ static int resolve_target_port(const char *host, int cfg_port, int force_mdns) {
         int cached = port_cache_get(host);
         if (cached > 0) return cached;
     }
-    int discovered = atv_mdns_discover_port(host, 1200);
+    int discovered = atv_mdns_discover_port(host, 1200, 3, s_debug, ID);
     if (discovered > 0) {
         port_cache_set(host, discovered);
         if (s_debug) printf("[d] %s: mDNS discovered %s:%d\n", ID, host, discovered);
@@ -206,13 +207,23 @@ static int frame_send(int fd, uint8_t ftype, const uint8_t *payload, size_t len)
 
 static int frame_recv(int fd, uint8_t *ftype, uint8_t *buf, size_t buf_sz, size_t *out_len, int timeout_ms) {
     uint8_t hdr[4];
-    if (recv_exact(fd, hdr, 4, timeout_ms) != 0) return -1;
-    uint32_t len = ((uint32_t)hdr[1] << 16) | ((uint32_t)hdr[2] << 8) | hdr[3];
-    if (len > buf_sz) return -1;
-    if (len > 0 && recv_exact(fd, buf, len, timeout_ms) != 0) return -1;
-    *ftype = hdr[0];
-    *out_len = len;
-    return 0;
+    uint32_t len = 0;
+    uint64_t deadline = plg_mono_ms() + (uint64_t)timeout_ms;
+
+    while (plg_mono_ms() < deadline) {
+        if (recv_exact(fd, hdr, 4, (int)(deadline - plg_mono_ms())) != 0) return -1;
+        len = ((uint32_t)hdr[1] << 16) | ((uint32_t)hdr[2] << 8) | hdr[3];
+
+        if (hdr[0] == ATV_FRAME_NOOP && len == 0) continue; /* keepalive noop */
+        if (len > buf_sz) return -1;
+        if (len > 0 && recv_exact(fd, buf, len, (int)(deadline - plg_mono_ms())) != 0) return -1;
+
+        *ftype = hdr[0];
+        *out_len = len;
+        return 0;
+    }
+
+    return -1; /* timeout */
 }
 
 /* Companion Link uses a 12-byte little-endian counter nonce (pyatv: Chacha20Cipher
@@ -868,6 +879,12 @@ static void do_finish_pair(const char *host, int port, const char *pin) {
     tlv_add(&tlv, TLV_IDENTIFIER, cred.client_id, cid_len);
     tlv_add(&tlv, TLV_PUBLIC_KEY, cred.client_ltpk, 32);
     tlv_add(&tlv, TLV_SIGNATURE, sig, 64);
+
+    opack_init(&op);
+    opack_dict_start(&op, 1);
+    opack_str(&op, "name");
+    opack_str(&op, COMPANION_LINK_NAME);
+    tlv_add(&tlv, TLV_NAME, op.buf, op.len);
 
     uint8_t nonce[12], enc_m5[512];
     size_t sub_len = tlv.len;
