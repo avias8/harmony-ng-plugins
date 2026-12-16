@@ -19,24 +19,241 @@
     },
     {
       "id": "apple-tv",
+      "kind": "device",
       "name": "Apple TV (Companion Link)",
-      "version": "1.1.0",
-      "homepage": "https://github.com/iranl/harmony-ng-plugins/tree/main/apple-tv",
+      "version": "1.1.2",
       "author": "Harmony-NG Community",
+      "description": "Control Apple TV HD and 4K (tvOS 13+) over local network via Companion Link (4-digit PIN pairing, mDNS port discovery, remote holds, apps, power, Wake-on-LAN). Protocol based on pyatv documentation (pyatv.dev/documentation/, MIT).",
+      "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/apple-tv",
+      "platform": "v4",
       "min_harmony_version": "4.0.0",
-      "description": "Pair with a four-digit PIN to control Apple TV over Wi-Fi. Includes App Switcher, separate Play and Pause, and 10-second skips.",
-      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.1.0/apple-tv-plugin.tar.gz",
-      "sha256": "53684a8873d3c7eb674917b2eac8a4f5877c87bf8fc52eb856483435b7f73df8",
-      "download_bytes": 29740,
-      "unpacked_bytes": 58858,
-      "platform": "v4"
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.1.2/apple-tv-plugin.tar.gz",
+      "sha256": "4d3cd6939b7a16c2b95b0f541f97e6e00eda4350aa02042cd658be1d833ca9bf",
+      "download_bytes": 30491,
+      "unpacked_bytes": 59734,
+      "next": [
+        {
+          "version": "1.1.2",
+          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.1.2/apple-tv-plugin-v4-time64.tar.gz",
+          "sha256": "8cb906a96f601ad45caea3320cbeebd175ed87a0b7b6ba75d69d7ca7a3b4030f",
+          "min_harmony_version": "4.0.0",
+          "platform": "v4-time64"
+        }
+      ],
+      "device_definition": {
+        "device_type": "appletv",
+        "display_name": "Apple TV",
+        "config_fields": [
+          {
+            "key": "host",
+            "label": "Hostname / IP Address",
+            "type": "string",
+            "placeholder": "192.168.1.50"
+          },
+          {
+            "key": "port",
+            "label": "Companion port (leave blank or use 0 for automatic discovery)",
+            "type": "number",
+            "default": 0
+          },
+          {
+            "key": "mac",
+            "label": "MAC Address (optional, for Wake-on-LAN)",
+            "type": "string",
+            "placeholder": "learned while Apple TV is on"
+          }
+        ],
+        "default_commands": [
+          {
+            "name": "PowerOn",
+            "keyCode": "PLUGIN:apple-tv:PowerOn"
+          },
+          {
+            "name": "PowerOff",
+            "keyCode": "PLUGIN:apple-tv:PowerOff"
+          },
+          {
+            "name": "PowerToggle",
+            "keyCode": "PLUGIN:apple-tv:PowerToggle"
+          },
+          {
+            "name": "Connect",
+            "keyCode": "PLUGIN:apple-tv:Connect"
+          },
+          {
+            "name": "Disconnect",
+            "keyCode": "PLUGIN:apple-tv:Disconnect"
+          },
+          {
+            "name": "Home",
+            "keyCode": "PLUGIN:apple-tv:Home"
+          },
+          {
+            "name": "Menu",
+            "keyCode": "PLUGIN:apple-tv:Menu"
+          },
+          {
+            "name": "Back",
+            "keyCode": "PLUGIN:apple-tv:Menu"
+          },
+          {
+            "name": "Select",
+            "keyCode": "PLUGIN:apple-tv:Select"
+          },
+          {
+            "name": "DirectionUp",
+            "keyCode": "PLUGIN:apple-tv:Up"
+          },
+          {
+            "name": "DirectionDown",
+            "keyCode": "PLUGIN:apple-tv:Down"
+          },
+          {
+            "name": "DirectionLeft",
+            "keyCode": "PLUGIN:apple-tv:Left"
+          },
+          {
+            "name": "DirectionRight",
+            "keyCode": "PLUGIN:apple-tv:Right"
+          },
+          {
+            "name": "PlayPause",
+            "keyCode": "PLUGIN:apple-tv:PlayPause"
+          },
+          {
+            "name": "Play",
+            "keyCode": "PLUGIN:apple-tv:Play"
+          },
+          {
+            "name": "Pause",
+            "keyCode": "PLUGIN:apple-tv:Pause"
+          },
+          {
+            "name": "Stop",
+            "keyCode": "PLUGIN:apple-tv:Stop"
+          },
+          {
+            "name": "Next",
+            "keyCode": "PLUGIN:apple-tv:Next"
+          },
+          {
+            "name": "Previous",
+            "keyCode": "PLUGIN:apple-tv:Previous"
+          },
+          {
+            "name": "FastForward",
+            "keyCode": "PLUGIN:apple-tv:FastForward"
+          },
+          {
+            "name": "Rewind",
+            "keyCode": "PLUGIN:apple-tv:Rewind"
+          },
+          {
+            "name": "AppSwitcher",
+            "keyCode": "PLUGIN:apple-tv:AppSwitcher"
+          },
+          {
+            "name": "SkipForward",
+            "keyCode": "PLUGIN:apple-tv:SkipForward"
+          },
+          {
+            "name": "SkipBackward",
+            "keyCode": "PLUGIN:apple-tv:SkipBackward"
+          },
+          {
+            "name": "NextTrack",
+            "keyCode": "PLUGIN:apple-tv:NextTrack"
+          },
+          {
+            "name": "PreviousTrack",
+            "keyCode": "PLUGIN:apple-tv:PreviousTrack"
+          },
+          {
+            "name": "VolumeUp",
+            "keyCode": "PLUGIN:apple-tv:VolumeUp"
+          },
+          {
+            "name": "VolumeDown",
+            "keyCode": "PLUGIN:apple-tv:VolumeDown"
+          },
+          {
+            "name": "ChannelUp",
+            "keyCode": "PLUGIN:apple-tv:ChannelUp"
+          },
+          {
+            "name": "ChannelDown",
+            "keyCode": "PLUGIN:apple-tv:ChannelDown"
+          },
+          {
+            "name": "Guide",
+            "keyCode": "PLUGIN:apple-tv:Guide"
+          },
+          {
+            "name": "Siri",
+            "keyCode": "PLUGIN:apple-tv:Siri"
+          },
+          {
+            "name": "Screensaver",
+            "keyCode": "PLUGIN:apple-tv:Screensaver"
+          },
+          {
+            "name": "YouTube",
+            "keyCode": "PLUGIN:apple-tv:app:youtube"
+          },
+          {
+            "name": "Netflix",
+            "keyCode": "PLUGIN:apple-tv:app:netflix"
+          },
+          {
+            "name": "Prime Video",
+            "keyCode": "PLUGIN:apple-tv:app:prime"
+          },
+          {
+            "name": "Disney+",
+            "keyCode": "PLUGIN:apple-tv:app:disney"
+          },
+          {
+            "name": "Plex",
+            "keyCode": "PLUGIN:apple-tv:app:plex"
+          },
+          {
+            "name": "Spotify",
+            "keyCode": "PLUGIN:apple-tv:app:spotify"
+          },
+          {
+            "name": "Apple TV",
+            "keyCode": "PLUGIN:apple-tv:app:appletv"
+          },
+          {
+            "name": "Apple Music",
+            "keyCode": "PLUGIN:apple-tv:app:music"
+          }
+        ]
+      }
     },
     {
       "id": "insignia-fire-tv",
+      "kind": "device",
       "name": "Insignia Fire TV",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": "Harmony-NG Community",
-      "description": "Experimental. Local Wi-Fi control for Insignia TVs with the Fire TV remote service. PIN pairing, navigation, playback and app shortcuts. Learn infrared power separately.",
+      "description": "Local Wi-Fi control for Insignia TVs with the Fire TV remote service. PIN pairing, navigation, playback and app shortcuts. Learn infrared power separately.",
+      "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/insignia-fire-tv",
+      "platform": "v4",
+      "min_harmony_version": "4.0.0",
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/insignia-fire-tv-v0.1.1/insignia-fire-tv-plugin.tar.gz",
+      "sha256": "65a4978e02568574cd4c4b133da98152ccabb60e8381e392fade59fa037d95e2",
+      "download_bytes": 11348,
+      "unpacked_bytes": 24949,
+      "next": [
+        {
+          "version": "0.1.1",
+          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/insignia-fire-tv-v0.1.1/insignia-fire-tv-plugin-v4-time64.tar.gz",
+          "sha256": "8dfc39bafa9895f3fb23936503070e24ab92860fe9b60410414d573bca46e530",
+          "platform": "v4-time64",
+          "min_harmony_version": "4.0.0"
+        }
+      ],
       "device_definition": {
         "device_type": "insigniafiretv",
         "display_name": "Insignia Fire TV",
@@ -106,24 +323,244 @@
             "keyCode": "PLUGIN:insignia-fire-tv:YouTube"
           }
         ]
-      },
+      }
+    },
+    {
+      "id": "ps3-bd-remote",
+      "kind": "remote",
+      "name": "PS3 Blu-ray remote",
+      "version": "1.1.0",
+      "description": "Use a Sony PS3 Blu-ray remote to control Harmony activities over Bluetooth.",
+      "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/ps3-bd-remote",
+      "platform": "any",
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/ps3-bd-remote-v1.1.0/ps3-bd-remote-plugin.tar.gz",
+      "sha256": "2998656f80ccad55a794a9ab53ef47e1b884dd9f217fa0470ee73f19b08d168f",
+      "download_bytes": 887,
+      "unpacked_bytes": 2047
+    },
+    {
+      "id": "ps3",
       "kind": "device",
-      "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/insignia-fire-tv",
-      "platform": "v4",
-      "min_harmony_version": "4.0.0",
-      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/insignia-fire-tv-v0.1.0/insignia-fire-tv-plugin.tar.gz",
-      "sha256": "f4c4e0b41542860a99b1cae4aea2e7926ad154c2650e180cbe2eb461a25669dd",
-      "download_bytes": 11310,
-      "unpacked_bytes": 69916,
-      "next": [
-        {
-          "version": "0.1.0",
-          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/insignia-fire-tv-v0.1.0/insignia-fire-tv-plugin-v4-time64.tar.gz",
-          "sha256": "d3e9e3db2ac43e378db215bda7f7bf131e0f325900365a01f18983b4926bd367",
-          "min_harmony_version": "4.0.0",
-          "platform": "v4-time64"
-        }
-      ]
+      "name": "PlayStation 3 (BD remote)",
+      "version": "1.0.0",
+      "author": "Harmony-NG Community",
+      "description": "Control a PlayStation 3 over Bluetooth: the Hub pairs as Sony's BD Remote Control and sends its keys, holds included. With the PS3 Blu-ray remote plugin, a BD remote can drive the PS3 key for key.",
+      "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/ps3",
+      "platform": "any",
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/ps3-v1.0.0/ps3-plugin.tar.gz",
+      "sha256": "c7b6c9ecdc12a3ab54c1ea43daa983d4a636a1814d2ab074f0202aea01fdfe9a",
+      "download_bytes": 934,
+      "unpacked_bytes": 4406,
+      "device_definition": {
+        "device_type": "ps3",
+        "display_name": "PlayStation 3",
+        "default_commands": [
+          {
+            "name": "PS",
+            "keyCode": "PS3:43"
+          },
+          {
+            "name": "DirectionUp",
+            "keyCode": "PS3:54"
+          },
+          {
+            "name": "DirectionDown",
+            "keyCode": "PS3:56"
+          },
+          {
+            "name": "DirectionLeft",
+            "keyCode": "PS3:57"
+          },
+          {
+            "name": "DirectionRight",
+            "keyCode": "PS3:55"
+          },
+          {
+            "name": "Select",
+            "keyCode": "PS3:0B"
+          },
+          {
+            "name": "Circle",
+            "keyCode": "PS3:5D"
+          },
+          {
+            "name": "Start",
+            "keyCode": "PS3:53"
+          },
+          {
+            "name": "SelectButton",
+            "keyCode": "PS3:50"
+          },
+          {
+            "name": "Triangle",
+            "keyCode": "PS3:5C"
+          },
+          {
+            "name": "Cross",
+            "keyCode": "PS3:5E"
+          },
+          {
+            "name": "Square",
+            "keyCode": "PS3:5F"
+          },
+          {
+            "name": "L1",
+            "keyCode": "PS3:5A"
+          },
+          {
+            "name": "R1",
+            "keyCode": "PS3:5B"
+          },
+          {
+            "name": "L2",
+            "keyCode": "PS3:58"
+          },
+          {
+            "name": "R2",
+            "keyCode": "PS3:59"
+          },
+          {
+            "name": "L3",
+            "keyCode": "PS3:51"
+          },
+          {
+            "name": "R3",
+            "keyCode": "PS3:52"
+          },
+          {
+            "name": "Play",
+            "keyCode": "PS3:32"
+          },
+          {
+            "name": "Pause",
+            "keyCode": "PS3:39"
+          },
+          {
+            "name": "Stop",
+            "keyCode": "PS3:38"
+          },
+          {
+            "name": "Rewind",
+            "keyCode": "PS3:33"
+          },
+          {
+            "name": "FastForward",
+            "keyCode": "PS3:34"
+          },
+          {
+            "name": "PreviousTrack",
+            "keyCode": "PS3:30"
+          },
+          {
+            "name": "NextTrack",
+            "keyCode": "PS3:31"
+          },
+          {
+            "name": "StepBack",
+            "keyCode": "PS3:60"
+          },
+          {
+            "name": "StepForward",
+            "keyCode": "PS3:61"
+          },
+          {
+            "name": "TopMenu",
+            "keyCode": "PS3:1A"
+          },
+          {
+            "name": "PopUpMenu",
+            "keyCode": "PS3:40"
+          },
+          {
+            "name": "Return",
+            "keyCode": "PS3:0E"
+          },
+          {
+            "name": "Eject",
+            "keyCode": "PS3:16"
+          },
+          {
+            "name": "Display",
+            "keyCode": "PS3:70"
+          },
+          {
+            "name": "Subtitle",
+            "keyCode": "PS3:63"
+          },
+          {
+            "name": "Audio",
+            "keyCode": "PS3:64"
+          },
+          {
+            "name": "Angle",
+            "keyCode": "PS3:65"
+          },
+          {
+            "name": "Time",
+            "keyCode": "PS3:28"
+          },
+          {
+            "name": "Clear",
+            "keyCode": "PS3:0F"
+          },
+          {
+            "name": "Red",
+            "keyCode": "PS3:81"
+          },
+          {
+            "name": "Green",
+            "keyCode": "PS3:82"
+          },
+          {
+            "name": "Yellow",
+            "keyCode": "PS3:83"
+          },
+          {
+            "name": "Blue",
+            "keyCode": "PS3:80"
+          },
+          {
+            "name": "Number1",
+            "keyCode": "PS3:00"
+          },
+          {
+            "name": "Number2",
+            "keyCode": "PS3:01"
+          },
+          {
+            "name": "Number3",
+            "keyCode": "PS3:02"
+          },
+          {
+            "name": "Number4",
+            "keyCode": "PS3:03"
+          },
+          {
+            "name": "Number5",
+            "keyCode": "PS3:04"
+          },
+          {
+            "name": "Number6",
+            "keyCode": "PS3:05"
+          },
+          {
+            "name": "Number7",
+            "keyCode": "PS3:06"
+          },
+          {
+            "name": "Number8",
+            "keyCode": "PS3:07"
+          },
+          {
+            "name": "Number9",
+            "keyCode": "PS3:08"
+          },
+          {
+            "name": "Number0",
+            "keyCode": "PS3:09"
+          }
+        ]
+      }
     }
   ]
 }
