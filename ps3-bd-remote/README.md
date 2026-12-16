@@ -16,7 +16,9 @@ an ordinary installed plugin; an update from this catalog replaces it in place.
 
 ## Keep in step with avias8/harmony-ng
 
-The apps in [avias8/harmony-ng](https://github.com/avias8/harmony-ng) embed the handset's artwork
-(`plugins/ps3-bd-remote/artwork.json` and the PNG whose SHA-256 is `remote_definition.mapper.image`)
-and use the same `manifest.json` as a fixture. Change both copies together;
-`plugins/ps3-bd-remote/pack.py` there checks the manifest against the artwork.
+1.2.0 carries the handset's button positions in `remote_definition.mapper.layout`
+(`width`, `height`, `hotspots`: pixel centres on the photo whose SHA-256 is
+`remote_definition.mapper.image`), so the apps draw the mapping screen from the manifest the Hub
+reports. The values come from `plugins/ps3-bd-remote/artwork.json` in
+[avias8/harmony-ng](https://github.com/avias8/harmony-ng). Keep every button in `buttons` in
+`layout.hotspots`, and keep any copy of this manifest in harmony-ng identical to this one.

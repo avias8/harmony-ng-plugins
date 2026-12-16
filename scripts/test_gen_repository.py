@@ -97,7 +97,8 @@ with tempfile.TemporaryDirectory() as tmp:
     [entry] = json.loads((root / "repository.json").read_text())["plugins"]
     assert entry["id"] == "ps3-bd-remote" and entry["kind"] == "remote" and entry["platform"] == "any", entry
     assert "next" not in entry and "device_definition" not in entry, entry
-    assert entry["download_url"].endswith("/ps3-bd-remote-v1.1.0/ps3-bd-remote-plugin.tar.gz"), entry
+    version = json.loads(raw)["version"]
+    assert entry["download_url"].endswith(f"/ps3-bd-remote-v{version}/ps3-bd-remote-plugin.tar.gz"), entry
     assert entry["download_bytes"] == (dist / "ps3-bd-remote-plugin.tar.gz").stat().st_size
 
 print('[+] gen_repository top level and next releases: all checks passed')
