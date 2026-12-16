@@ -76,4 +76,28 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         raise AssertionError("mismatched Apple TV archive accepted")
 
+# A data-only remote plugin keeps "platform": "any" (a v4-time64 Hub takes it too) and gets no
+# v4-time64 block: one archive for every Hub
+with tempfile.TemporaryDirectory() as tmp:
+    root, dist = Path(tmp) / "repo", Path(tmp) / "dist"
+    (root / "ps3-bd-remote").mkdir(parents=True)
+    dist.mkdir()
+    raw = (Path(__file__).resolve().parents[1] / "ps3-bd-remote" / "manifest.json").read_bytes()
+    (root / "ps3-bd-remote" / "manifest.json").write_bytes(raw)
+    (root / "repository.json").write_text('{"repo_name": "t", "plugins": []}')
+    with tarfile.open(dist / "ps3-bd-remote-plugin.tar.gz", "w:gz") as tar:
+        member = tarfile.TarInfo("manifest.json")
+        member.size = len(raw)
+        tar.addfile(member, io.BytesIO(raw))
+    argv, sys.argv = sys.argv, ["gen_repository.py", str(root), str(dist)]
+    try:
+        gr.main()
+    finally:
+        sys.argv = argv
+    [entry] = json.loads((root / "repository.json").read_text())["plugins"]
+    assert entry["id"] == "ps3-bd-remote" and entry["kind"] == "remote" and entry["platform"] == "any", entry
+    assert "next" not in entry and "device_definition" not in entry, entry
+    assert entry["download_url"].endswith("/ps3-bd-remote-v1.1.0/ps3-bd-remote-plugin.tar.gz"), entry
+    assert entry["download_bytes"] == (dist / "ps3-bd-remote-plugin.tar.gz").stat().st_size
+
 print('[+] gen_repository top level and next releases: all checks passed')
