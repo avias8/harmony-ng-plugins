@@ -347,6 +347,7 @@
       "description": "Control a PlayStation 3 over Bluetooth: the Hub pairs as Sony's BD Remote Control and sends its keys, holds included. With the PS3 Blu-ray remote plugin, a BD remote can drive the PS3 key for key.",
       "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/ps3",
       "platform": "any",
+      "min_harmony_version": "4.0.6",
       "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/ps3-v1.0.0/ps3-plugin.tar.gz",
       "sha256": "c7b6c9ecdc12a3ab54c1ea43daa983d4a636a1814d2ab074f0202aea01fdfe9a",
       "download_bytes": 934,
