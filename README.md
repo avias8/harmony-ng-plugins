@@ -5,8 +5,8 @@ Official plugins repository for [**Harmony-NG**](https://github.com/iranl/harmon
 This repository contains official reference plugins, curated device templates, packaging tools, and the master `repository.json` catalog served to the Harmony Hub Marketplace.
 
 The fork keeps a separate [preview catalog](catalog/preview.json) for review. It mirrors
-`preview:repository.json` and pins Apple TV 1.1.0, Matter 0.3.1 and Insignia Fire TV 0.1.0. PS3 Blu-ray remote
-(`ps3-bd-remote`) joins it after its first release: Hub firmware no longer ships it. The release workflow
+`preview:repository.json` and pins Matter 0.3.1, Apple TV 1.1.2, Insignia Fire TV 0.1.1, PS3 Blu-ray remote
+(`ps3-bd-remote`) 1.1.0 and PS3 (`ps3`) 1.0.0. Hub firmware no longer ships the PS3 remote. The release workflow
 generates the full community catalog at the repository root. A newer plugin in source
 does not change a preview download.
 
