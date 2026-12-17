@@ -1101,13 +1101,13 @@
       "id": "ps3-bd-remote",
       "kind": "remote",
       "name": "PS3 Blu-ray remote",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "Use a Sony PS3 Blu-ray remote to control Harmony activities over Bluetooth.",
       "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/ps3-bd-remote",
-      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/ps3-bd-remote-v1.1.0/ps3-bd-remote-plugin.tar.gz",
-      "sha256": "2998656f80ccad55a794a9ab53ef47e1b884dd9f217fa0470ee73f19b08d168f",
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/ps3-bd-remote-v1.2.0/ps3-bd-remote-plugin.tar.gz",
+      "sha256": "e98cd8424a29f974ac270de0c864ee80cca38ce1ba5f32a18eadd74868e32531",
       "platform": "any",
-      "download_bytes": 887
+      "download_bytes": 1309
     },
     {
       "id": "ps3",
