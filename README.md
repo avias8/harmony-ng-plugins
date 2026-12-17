@@ -30,6 +30,7 @@ does not change a preview download.
 | **Wake-on-LAN** | `wol` | Wake PCs, NAS, TVs and consoles: a Wake-on-LAN device, or `PLUGIN:wol:<MAC>` on any device. Find MAC from the IP. | `wol` |
 | **[PS3 Blu-ray remote](ps3-bd-remote/)** | `ps3-bd-remote` | Use a Sony PS3 Blu-ray remote as a Hub input over Bluetooth. Data only (`manifest.json`), every Hub platform. | remote |
 | **[PlayStation 3 (BD remote)](ps3/)** | `ps3` | Control a PlayStation 3 over Bluetooth: the Hub pairs as Sony's BD Remote Control. With `ps3-bd-remote`, a BD remote drives the PS3 key for key. Data only, every Hub platform. | `ps3` |
+| **[PS3 with webMAN MOD](webman-ps3/)** | `webman-ps3` | Power off, restart and drive many PS3s running webMAN MOD over the network at once, by group or one by one. Finds the consoles, reports how many are on. | `webmanps3` |
 | **Apple TV (Companion Link)** | `apple-tv` | Apple TV HD & 4K (tvOS 13+): remote keys with holds, apps, power, Wake-on-LAN. 4-digit PIN pairing & mDNS port discovery. | `appletv` |
 
 ---
@@ -71,6 +72,7 @@ See [`devices/README.md`](devices/README.md) for template schema specifications,
 ├── ps3-bd-remote/               # PS3 Blu-ray remote: a data-only remote plugin (manifest only)
 ├── ps3/                         # PlayStation 3 over Bluetooth: a data-only output plugin (manifest only)
 ├── wol/                         # Wake-on-LAN plugin
+├── webman-ps3/                  # PS3s running webMAN MOD over HTTP: batch power, groups, test against fake PS3s
 ├── common/                      # Shared headers: plugin.h, wol.h, tls.h (Hub BearSSL), ws.h
 ├── template/                    # A plugin to copy (built and tested by CI, never released)
 ├── build_plugins.sh             # Builds every plugin for the Hub and packages dist/*.tar.gz
