@@ -15,7 +15,16 @@
       "unpacked_bytes": 2169005,
       "pairing": "matter",
       "platform": "v4",
-      "min_harmony_version": "4.0.0"
+      "min_harmony_version": "4.0.0",
+      "next": [
+        {
+          "version": "0.3.1",
+          "download_url": "https://github.com/avias8/harmony-matter/releases/download/v0.3.1/harmony-matter-v4-time64.tar.gz",
+          "sha256": "1c8a1871022d888fed7ea51d067c7986079c44c5c42369d5cfd1273e67a39716",
+          "min_harmony_version": "4.0.0",
+          "platform": "v4-time64"
+        }
+      ]
     },
     {
       "id": "apple-tv",
