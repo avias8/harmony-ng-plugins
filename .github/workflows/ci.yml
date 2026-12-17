@@ -86,11 +86,6 @@ jobs:
           bash build_plugins.sh
           ls -l dist/
 
-      - name: TEMP print webman-ps3 binaries
-        run: |
-          sha256sum webman-ps3/bin/webman_ps3 build/v4-time64/webman-ps3/bin/webman_ps3
-          echo "B64V4 $(base64 -w0 webman-ps3/bin/webman_ps3)"
-
       - name: Check committed binaries match the sources
         run: |
           # The archives are reproducible; the committed */bin/ files are what a dev install
