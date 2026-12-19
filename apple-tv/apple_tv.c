@@ -13,17 +13,37 @@
 #include "atv_crypto.h"
 #include "atv_srp.h"
 #include "atv_proto.h"
+#include "atv_airplay_mrp.h"
 
 #define ID "apple-tv"
 #define COMPANION_LINK_NAME "harmony-ng"
+#define HUB_SOCK_PATH "/tmp/plugins/hub.sock"
 #define MAX_SESSIONS 4
 #define MAX_PORT_CACHE 8
 #define CONNECT_BACKOFF_MS 3000
+#define MRP_RETRY_BACKOFF_MS 30000
 #define PAIR_TIMEOUT_MS 120000
 #define RX_TIMEOUT_MS 2500
 
 static const char *s_data_dir = NULL;
 static int s_debug = 0;
+static int s_ipc_fd = -1;
+
+/* AirPlay 2 / MRP Now Playing state */
+static ap2_mrp_conn s_mrp;
+static int s_mrp_want = 0;
+static char s_mrp_host[128] = {0};
+static char s_mrp_device_id[32] = {0};
+static int s_mrp_port = AP2_DEFAULT_PORT;
+static uint64_t s_mrp_retry_at_ms = 0;
+static uint64_t s_mrp_last_emit_ms = 0;
+static int s_mrp_last_state = NP_STATE_STOPPED;
+static char s_mrp_last_title[128] = {0};
+static char s_mrp_last_artist[128] = {0};
+static char s_mrp_last_app[64] = {0};
+static int s_mrp_last_duration = 0;
+static int s_mrp_last_elapsed = 0;
+static uint64_t s_mrp_last_elapsed_ms = 0;
 
 /* =========================================================================
  * Hex & Credential Storage (per-host)
@@ -76,9 +96,8 @@ static void cred_path_for(const char *host, char *out, size_t sz) {
     snprintf(out, sz, "%s/cred-%s", s_data_dir, safe);
 }
 
-static int cred_load(const char *host, atv_cred_t *c) {
-    char path[256], buf[1024];
-    cred_path_for(host, path, sizeof(path));
+static int cred_load_path(const char *path, atv_cred_t *c) {
+    char buf[1024];
     if (plg_read_file(path, buf, sizeof(buf)) < 0) return -1;
     memset(c, 0, sizeof(*c));
     char sk_hex[80] = {0}, pk_hex[80] = {0}, ap_hex[80] = {0};
@@ -92,6 +111,126 @@ static int cred_load(const char *host, atv_cred_t *c) {
     if (hex_decode(pk_hex, c->client_ltpk, 32) != 0) return -1;
     if (hex_decode(ap_hex, c->atv_ltpk, 32) != 0) return -1;
     return 0;
+}
+
+static int cred_load(const char *host, atv_cred_t *c) {
+    char path[256];
+    cred_path_for(host, path, sizeof(path));
+    return cred_load_path(path, c);
+}
+
+/* AirPlay 2 uses cred-ap2-<host> when present, otherwise falls back to Companion cred-<host>. */
+static int cred_load_ap2(const char *host, atv_cred_t *c) {
+    char safe[80], path[256];
+    sanitize_host(host, safe, sizeof(safe));
+    snprintf(path, sizeof(path), "%s/cred-ap2-%s", s_data_dir, safe);
+    if (cred_load_path(path, c) == 0) return 0;
+    return cred_load(host, c);
+}
+
+/* =========================================================================
+ * AirPlay 2 / MRP Now Playing Reporting
+ * ========================================================================= */
+static void emit_now_playing(const mrp_now_playing_t *np, const char *device_host) {
+    if (s_ipc_fd < 0) return;
+    uint64_t now = plg_mono_ms();
+    int st = np ? np->state : NP_STATE_STOPPED;
+    const char *title = (np && st != NP_STATE_STOPPED) ? np->title : "";
+    const char *artist = (np && st != NP_STATE_STOPPED) ? np->artist : "";
+    const char *album = (np && st != NP_STATE_STOPPED) ? np->album : "";
+    const char *app = (np && st != NP_STATE_STOPPED) ? np->app : "";
+    int dur = (np && st != NP_STATE_STOPPED && np->duration_s > 0) ? (int)np->duration_s : 0;
+    int el = (np && st != NP_STATE_STOPPED && np->elapsed_s > 0) ? (int)np->elapsed_s : 0;
+
+    int meta_changed = (st != s_mrp_last_state) ||
+                       strcmp(title, s_mrp_last_title) != 0 ||
+                       strcmp(artist, s_mrp_last_artist) != 0 ||
+                       strcmp(app, s_mrp_last_app) != 0 ||
+                       dur != s_mrp_last_duration;
+    int seeked = 0;
+    if (!meta_changed && st == NP_STATE_PLAYING && s_mrp_last_elapsed_ms > 0) {
+        int expected = s_mrp_last_elapsed + (int)((now - s_mrp_last_elapsed_ms) / 1000ULL);
+        int diff = el - expected;
+        if (diff < 0) diff = -diff;
+        if (diff >= 3) seeked = 1;
+    }
+    if (!meta_changed && !seeked && (now - s_mrp_last_emit_ms) < 25000ULL) return;
+
+    char host_e[192], dev_e[64], title_e[256], artist_e[256], album_e[256], app_e[128], json[1408];
+    plg_json_escape(device_host ? device_host : "", host_e, sizeof(host_e));
+    plg_json_escape(s_mrp_device_id, dev_e, sizeof(dev_e));
+    plg_json_escape(title, title_e, sizeof(title_e));
+    plg_json_escape(artist, artist_e, sizeof(artist_e));
+    plg_json_escape(album, album_e, sizeof(album_e));
+    plg_json_escape(app, app_e, sizeof(app_e));
+
+    int n = snprintf(json, sizeof(json),
+                     "{\"reporter\":\"%s\",\"now_playing\":{\"state\":\"%s\","
+                     "\"device_id\":\"%s\",\"host\":\"%s\",\"title\":\"%s\","
+                     "\"artist\":\"%s\",\"album\":\"%s\",\"app\":\"%s\","
+                     "\"duration_s\":%d,\"elapsed_s\":%d}}",
+                     ID, mrp_state_str(st), dev_e, host_e, title_e, artist_e, album_e, app_e, dur, el);
+    if (n <= 0 || (size_t)n >= sizeof(json)) return;
+
+    struct sockaddr_un dst;
+    memset(&dst, 0, sizeof(dst));
+    dst.sun_family = AF_UNIX;
+    snprintf(dst.sun_path, sizeof(dst.sun_path), "%s", HUB_SOCK_PATH);
+    (void)sendto(s_ipc_fd, json, (size_t)n, MSG_DONTWAIT, (struct sockaddr *)&dst, sizeof(dst));
+
+    s_mrp_last_emit_ms = now;
+    s_mrp_last_state = st;
+    s_mrp_last_duration = dur;
+    s_mrp_last_elapsed = el;
+    s_mrp_last_elapsed_ms = now;
+    snprintf(s_mrp_last_title, sizeof(s_mrp_last_title), "%s", title);
+    snprintf(s_mrp_last_artist, sizeof(s_mrp_last_artist), "%s", artist);
+    snprintf(s_mrp_last_app, sizeof(s_mrp_last_app), "%s", app);
+}
+
+static void on_mrp_now_playing(const mrp_now_playing_t *np, void *user) {
+    (void)user;
+    printf("[*] %s: now playing [%s] %s%s%s (%s)\n", ID, mrp_state_str(np->state),
+           np->title[0] ? np->title : "(untitled)",
+           np->artist[0] ? " - " : "", np->artist,
+           np->app[0] ? np->app : "");
+    fflush(stdout);
+    emit_now_playing(np, s_mrp.host);
+}
+
+static void mrp_stop(void) {
+    int was = s_mrp.connected;
+    ap2_mrp_close(&s_mrp);
+    s_mrp_want = 0;
+    if (was || s_mrp_last_state != NP_STATE_STOPPED) emit_now_playing(NULL, s_mrp_host);
+}
+
+static void mrp_ensure(const char *host, int ap_port, const char *device_id) {
+    if (!host || !host[0]) return;
+    if (ap_port <= 0) ap_port = AP2_DEFAULT_PORT;
+    if (device_id && device_id[0]) snprintf(s_mrp_device_id, sizeof(s_mrp_device_id), "%s", device_id);
+    if (s_mrp.connected && strcmp(s_mrp.host, host) == 0 && s_mrp.port == ap_port) return;
+    s_mrp_want = 1;
+    snprintf(s_mrp_host, sizeof(s_mrp_host), "%s", host);
+    s_mrp_port = ap_port;
+    uint64_t now = plg_mono_ms();
+    if (now < s_mrp_retry_at_ms) return;
+    atv_cred_t cred;
+    if (cred_load_ap2(host, &cred) != 0) {
+        s_mrp_retry_at_ms = now + MRP_RETRY_BACKOFF_MS;
+        return;
+    }
+    if (ap2_mrp_connect(&s_mrp, host, ap_port, cred.client_id, cred.client_ltsk,
+                        cred.client_ltpk, cred.atv_ltpk, "Harmony-NG Hub", RX_TIMEOUT_MS) == 0) {
+        printf("[+] %s: AirPlay 2 MRP connected to %s:%d (device %s)\n",
+               ID, host, ap_port, s_mrp_device_id[0] ? s_mrp_device_id : "?");
+        s_mrp_retry_at_ms = 0;
+    } else {
+        printf("[-] %s: AirPlay 2 MRP %s:%d unavailable: %s\n", ID, host, ap_port, s_mrp.err);
+        s_mrp_retry_at_ms = now + MRP_RETRY_BACKOFF_MS;
+    }
+    fflush(stdout);
+    memset(&cred, 0, sizeof(cred));
 }
 
 static int cred_save(const char *host, const atv_cred_t *c) {
@@ -978,7 +1117,7 @@ static void do_finish_pair(const char *host, int port, const char *pin) {
 }
 
 static int recv_poll_all(int sfd, char *buf, size_t sz, int timeout_ms) {
-    struct pollfd pfds[1 + MAX_SESSIONS];
+    struct pollfd pfds[1 + MAX_SESSIONS + 3];
     int sess_map[1 + MAX_SESSIONS];
     pfds[0].fd = sfd;
     pfds[0].events = POLLIN;
@@ -991,11 +1130,37 @@ static int recv_poll_all(int sfd, char *buf, size_t sz, int timeout_ms) {
             nfds++;
         }
     }
+    int mrp_base = nfds;
+    int mrp_fds[3] = { -1, -1, -1 };
+    if (s_mrp.connected) {
+        ap2_mrp_get_fds(&s_mrp, mrp_fds);
+        for (int j = 0; j < 3; j++) {
+            if (mrp_fds[j] >= 0) {
+                pfds[nfds].fd = mrp_fds[j];
+                pfds[nfds].events = POLLIN;
+                nfds++;
+            }
+        }
+    }
     int pr = poll(pfds, (nfds_t)nfds, timeout_ms);
     if (pr < 0) return errno == EINTR ? 0 : -1;
+
+    if (s_mrp.connected) {
+        int mrp_rc = ap2_mrp_service(&s_mrp, plg_mono_ms());
+        if (mrp_rc < 0) {
+            printf("[-] %s: AirPlay 2 MRP lost (%s), will retry\n", ID, s_mrp.err);
+            fflush(stdout);
+            ap2_mrp_close(&s_mrp);
+            s_mrp_retry_at_ms = plg_mono_ms() + MRP_RETRY_BACKOFF_MS;
+            if (s_mrp_last_state != NP_STATE_STOPPED) emit_now_playing(NULL, s_mrp_host);
+        }
+    } else if (s_mrp_want && s_mrp_host[0] && plg_mono_ms() >= s_mrp_retry_at_ms) {
+        mrp_ensure(s_mrp_host, s_mrp_port, s_mrp_device_id);
+    }
+
     if (pr == 0) return 0;
 
-    for (int k = 1; k < nfds; k++) {
+    for (int k = 1; k < mrp_base; k++) {
         if (pfds[k].revents & (POLLIN | POLLERR | POLLHUP)) {
             atv_sess_t *s = &s_sessions[sess_map[k]];
             uint8_t plain[2048];
@@ -1026,7 +1191,9 @@ int main(int argc, char **argv) {
 
     s_debug = getenv("ATV_DEBUG") != NULL;
     s_data_dir = plg_data_dir(ID);
+    s_ipc_fd = sfd;
     sess_init_all();
+    ap2_mrp_init(&s_mrp, on_mrp_now_playing, NULL);
 
     char buf[4096];
     while (plg_running) {
@@ -1054,6 +1221,9 @@ int main(int argc, char **argv) {
         if (m.stale) continue;
 
         int cfg_port = (int)plg_json_int(buf, "port", 0);
+        int ap_port = (int)plg_json_int(buf, "airplay_port", AP2_DEFAULT_PORT);
+        char dev_id[32] = {0};
+        plg_json_str(buf, "device_id", dev_id, sizeof(dev_id));
 
         if (plg_streq(m.action, "finish_pair") || plg_streq(m.action, "pin")) {
             char pin[32] = {0};
@@ -1080,11 +1250,13 @@ int main(int argc, char **argv) {
 
         if (plg_streq(m.command, "Disconnect")) {
             sess_close(sess_find(m.host));
+            if (strcmp(s_mrp_host, m.host) == 0) mrp_stop();
             continue;
         }
         if (plg_streq(m.command, "Connect")) {
             atv_sess_t *s = NULL;
             sess_connect(m.host, cfg_port, &s);
+            mrp_ensure(m.host, ap_port, dev_id);
             continue;
         }
 
@@ -1170,6 +1342,7 @@ int main(int argc, char **argv) {
 
         atv_sess_t *s = NULL;
         if (sess_connect(m.host, cfg_port, &s) != 0) continue;
+        mrp_ensure(m.host, ap_port, dev_id);
 
         if (m.is_press) {
             if (s->held_cmd != HID_UNKNOWN && s->held_cmd != hcmd) {
@@ -1199,6 +1372,7 @@ int main(int argc, char **argv) {
         }
     }
 
+    mrp_stop();
     pair_close();
     for (int i = 0; i < MAX_SESSIONS; i++) sess_close(&s_sessions[i]);
     close(sfd);

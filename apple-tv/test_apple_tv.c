@@ -220,6 +220,90 @@ static void test_mdns_and_maps(void) {
     assert(atv_resolve_app("unknown") == NULL);
 }
 
+static void test_bplist_mrp_and_hap(void) {
+    /* Binary plist roundtrip */
+    bp_writer w;
+    bpw_init(&w);
+    int k0 = bpw_str(&w, "eventPort"), v0 = bpw_uint(&w, 55432);
+    int k1 = bpw_str(&w, "flag"),      v1 = bpw_bool(&w, 1);
+    int k2 = bpw_str(&w, "data"),      v2 = bpw_data(&w, (const uint8_t *)"\x01\x02\x03", 3);
+    int ks[3] = { k0, k1, k2 }, vs[3] = { v0, v1, v2 };
+    int root = bpw_dict(&w, ks, vs, 3);
+    atv_buf_t out = {0};
+    assert(bpw_finish(&w, root, &out) == 0);
+    bpw_free(&w);
+
+    bp_arena a;
+    bp_val *r = bp_parse(&a, out.p, out.len);
+    assert(r != NULL && r->type == BP_DICT);
+    uint64_t port = 0;
+    assert(bp_get_uint(r, "eventPort", &port) == 0 && port == 55432);
+    const bp_val *fv = bp_get(r, "flag");
+    assert(fv && fv->type == BP_BOOL && fv->u == 1);
+    size_t dl = 0;
+    const uint8_t *dp = bp_get_data(r, "data", &dl);
+    assert(dp && dl == 3 && dp[0] == 1 && dp[2] == 3);
+    bp_free(&a);
+    atv_buf_free(&out);
+
+    /* DataStream 32-byte header roundtrip */
+    atv_buf_t ds = {0};
+    ap2_ds_encode(&ds, "sync", "comm", 0x100000042ULL, (const uint8_t *)"hi", 2);
+    uint32_t sz = 0; char ty[5], cm[5]; uint64_t sq = 0; const uint8_t *pl = NULL; size_t pln = 0;
+    assert(ap2_ds_decode(ds.p, ds.len, &sz, ty, cm, &sq, &pl, &pln) == 1);
+    assert(sz == 34 && strcmp(ty, "sync") == 0 && strcmp(cm, "comm") == 0);
+    assert(sq == 0x100000042ULL && pln == 2 && memcmp(pl, "hi", 2) == 0);
+    atv_buf_free(&ds);
+
+    /* HAP 1024-byte framed ChaCha20-Poly1305 roundtrip (multi-block) */
+    uint8_t k_a[32], k_b[32], msg[2500];
+    for (int i = 0; i < 32; i++) { k_a[i] = (uint8_t)(i + 1); k_b[i] = (uint8_t)(0x80 + i); }
+    for (size_t i = 0; i < sizeof(msg); i++) msg[i] = (uint8_t)(i & 0xFF);
+    hap_stream tx, rx;
+    hap_stream_init(&tx); hap_stream_init(&rx);
+    hap_stream_enable(&tx, k_a, k_b);
+    hap_stream_enable(&rx, k_b, k_a);
+    atv_buf_t ct = {0};
+    assert(hap_stream_encrypt(&tx, msg, sizeof(msg), &ct) == 0);
+    assert(hap_stream_decrypt_feed(&rx, ct.p, ct.len) == 0);
+    assert(rx.plain_rx_len == sizeof(msg) && memcmp(rx.plain_rx, msg, sizeof(msg)) == 0);
+    hap_stream_free(&tx); hap_stream_free(&rx);
+    atv_buf_free(&ct);
+
+    /* MRP outbound builders + SET_STATE Now Playing parse */
+    atv_buf_t pb = {0};
+    mrp_build_device_info(&pb, "11111111-2222-4333-8444-555555555555", "Theatre Hub");
+    assert(pb.len > 20);
+    atv_buf_free(&pb);
+    memset(&pb, 0, sizeof pb);
+    mrp_build_set_connection_state(&pb);
+    assert(pb.len > 4);
+    atv_buf_free(&pb);
+    memset(&pb, 0, sizeof pb);
+    mrp_build_client_updates_config(&pb);
+    assert(pb.len > 4);
+    atv_buf_free(&pb);
+
+    atv_buf_t npi = {0}, ss = {0}, full = {0}, wrapped = {0};
+    mrp_pb_str(&npi, 9, "Severance");
+    mrp_pb_str(&npi, 2, "Apple TV+");
+    mrp_pb_msg(&ss, 1, &npi);
+    mrp_pb_str(&ss, 5, "Apple TV");
+    mrp_pb_uint(&ss, 6, 1);
+    mrp_pb_uint(&full, 1, MRP_SET_STATE);
+    mrp_pb_msg(&full, 9, &ss);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    mrp_now_playing_t np;
+    mrp_np_clear(&np);
+    assert(mrp_parse_stream(&np, wrapped.p, wrapped.len) == 1);
+    assert(np.changed == 1 && np.state == NP_STATE_PLAYING);
+    assert(strcmp(np.title, "Severance") == 0);
+    assert(strcmp(np.artist, "Apple TV+") == 0);
+    assert(strcmp(np.app, "Apple TV") == 0);
+    assert(strcmp(mrp_friendly_app("com.netflix.Netflix"), "Netflix") == 0);
+    atv_buf_free(&npi); atv_buf_free(&ss); atv_buf_free(&full); atv_buf_free(&wrapped);
+}
+
 int main(void) {
     test_x25519();
     test_ed25519();
@@ -227,6 +311,7 @@ int main(void) {
     test_srp();
     test_tlv_and_opack();
     test_mdns_and_maps();
+    test_bplist_mrp_and_hap();
     printf("[+] apple-tv self-check passed\n");
     return 0;
 }
