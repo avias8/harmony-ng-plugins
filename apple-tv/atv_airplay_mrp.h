@@ -50,7 +50,10 @@ typedef struct {
     char host[128];
     int port;
     char err[192];
-    mrp_now_playing_t np;
+    mrp_tracker_t mrp;
+    char wait_id[64];
+    uint64_t wait_type;
+    int wait_matched;
     ap2_np_cb on_np;
     void *cb_user;
 } ap2_mrp_conn;
@@ -555,11 +558,29 @@ ATV_AP2_FN void ap2_handle_data_channel(ap2_mrp_conn *c) {
             size_t dl = 0;
             const uint8_t *data = params ? bp_get_data(params, "data", &dl) : NULL;
             if (data && dl > 0) {
-                c->np.changed = 0;
-                mrp_parse_stream(&c->np, data, dl);
-                if (c->np.changed && c->on_np) {
-                    c->on_np(&c->np, c->cb_user);
-                    c->np.changed = 0;
+                uint32_t before = c->mrp.rx_total;
+                c->mrp.np.changed = 0;
+                mrp_parse_stream_ex(&c->mrp, data, dl);
+                if (c->mrp.rx_total != before) {
+                    if (c->debug || c->mrp.rx_total <= 20) {
+                        printf("[mrp] rx #%u type=%llu id=%s err=%llu active=%s state=%s title=%s\n",
+                               (unsigned)c->mrp.rx_total,
+                               (unsigned long long)c->mrp.last_type,
+                               c->mrp.last_id[0] ? c->mrp.last_id : "-",
+                               (unsigned long long)c->mrp.last_err,
+                               c->mrp.active_bundle[0] ? c->mrp.active_bundle : "-",
+                               mrp_state_str(c->mrp.np.state),
+                               c->mrp.np.title[0] ? c->mrp.np.title : "-");
+                        fflush(stdout);
+                    }
+                    if ((c->wait_id[0] && strcmp(c->mrp.last_id, c->wait_id) == 0) ||
+                        (c->wait_type && c->mrp.last_type == c->wait_type)) {
+                        c->wait_matched = 1;
+                    }
+                }
+                if (c->mrp.np.changed && c->on_np) {
+                    c->on_np(&c->mrp.np, c->cb_user);
+                    c->mrp.np.changed = 0;
                 }
             }
             bp_free(&a);
@@ -601,6 +622,48 @@ ATV_AP2_FN void ap2_mrp_close(ap2_mrp_conn *c) {
     c->connected = 0;
 }
 
+ATV_AP2_FN int ap2_wait_mrp_reply(ap2_mrp_conn *c, const char *want_id, uint64_t want_type, int timeout_ms) {
+    c->wait_matched = 0;
+    c->wait_type = want_type;
+    if (want_id && want_id[0]) snprintf(c->wait_id, sizeof c->wait_id, "%s", want_id);
+    else c->wait_id[0] = '\0';
+
+    uint64_t deadline = plg_mono_ms() + (uint64_t)timeout_ms;
+    int rc = 1; /* timeout */
+    for (;;) {
+        if (c->wait_matched) { rc = 0; break; }
+        uint64_t now = plg_mono_ms();
+        if (now >= deadline) break;
+        struct pollfd pfds[3];
+        pfds[0].fd = c->ctrl_fd;  pfds[0].events = POLLIN;
+        pfds[1].fd = c->event_fd; pfds[1].events = POLLIN;
+        pfds[2].fd = c->data_fd;  pfds[2].events = POLLIN;
+        int pr = poll(pfds, 3, (int)(deadline - now));
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            rc = ap2_fail(c, "MRP poll failed");
+            break;
+        }
+        if (pr == 0) break;
+        if (pfds[0].revents & (POLLIN | POLLERR | POLLHUP)) {
+            if (ap2_hap_recv_nb(c->ctrl_fd, &c->ctrl_hap) < 0) { rc = ap2_fail(c, "AirPlay control closed"); break; }
+            int status = 0; uint8_t *rb = NULL; size_t rl = 0;
+            while (ap2_parse_http_resp(&c->ctrl_hap, &status, &rb, &rl) == 1) free(rb);
+        }
+        if (pfds[1].revents & (POLLIN | POLLERR | POLLHUP)) {
+            if (ap2_hap_recv_nb(c->event_fd, &c->event_hap) < 0) { rc = ap2_fail(c, "AirPlay event closed"); break; }
+            ap2_handle_event_channel(c);
+        }
+        if (pfds[2].revents & (POLLIN | POLLERR | POLLHUP)) {
+            if (ap2_hap_recv_nb(c->data_fd, &c->data_hap) < 0) { rc = ap2_fail(c, "AirPlay data closed"); break; }
+            ap2_handle_data_channel(c);
+        }
+    }
+    c->wait_id[0] = '\0';
+    c->wait_type = 0;
+    return rc;
+}
+
 ATV_AP2_FN int ap2_mrp_connect(ap2_mrp_conn *c, const char *host, int port,
                                const char *client_id, const uint8_t client_ltsk[32],
                                const uint8_t client_ltpk[32], const uint8_t atv_ltpk[32],
@@ -611,7 +674,7 @@ ATV_AP2_FN int ap2_mrp_connect(ap2_mrp_conn *c, const char *host, int port,
     c->port = port;
     c->cseq = 1;
     c->err[0] = '\0';
-    mrp_np_clear(&c->np);
+    mrp_tracker_init(&c->mrp);
 
     uint8_t sq[4];
     if (plg_random(sq, 4) != 0) memset(sq, 0x33, 4);
@@ -767,25 +830,58 @@ ATV_AP2_FN int ap2_mrp_connect(ap2_mrp_conn *c, const char *host, int port,
         memset(din, 0, sizeof din);
     }
 
+    c->connected = 1;
+    c->last_feedback_ms = plg_mono_ms();
+
+    char req1[40], uid1[40], uid2[40], req2[40], uid3[40], req3[40], uid4[40];
+    ap2_make_uuid_upper(req1); ap2_make_uuid_upper(uid1);
+    ap2_make_uuid_upper(uid2);
+    ap2_make_uuid_upper(req2); ap2_make_uuid_upper(uid3);
+    ap2_make_uuid_upper(req3); ap2_make_uuid_upper(uid4);
+
+    /* Step A: DEVICE_INFO (wait for reply before sending subsequent MRP messages) */
     atv_buf_t pb = {0};
-    mrp_build_device_info(&pb, client_id, name);
+    mrp_build_device_info(&pb, client_id, name, req1, uid1);
     r = ap2_ds_send_pb(c, &pb);
     atv_buf_free(&pb);
     if (r < 0) { ap2_mrp_close(c); return ap2_fail(c, "MRP DEVICE_INFO send failed"); }
 
+    int wr = ap2_wait_mrp_reply(c, req1, MRP_DEVICE_INFO, timeout_ms);
+    if (wr < 0) { ap2_mrp_close(c); return -1; }
+    if (wr == 1) {
+        printf("[mrp] DEVICE_INFO reply timed out after %d ms (continuing)\n", timeout_ms);
+        fflush(stdout);
+    }
+
+    /* Step B: SET_CONNECTION_STATE (Connected=2) */
     memset(&pb, 0, sizeof pb);
-    mrp_build_set_connection_state(&pb);
+    mrp_build_set_connection_state(&pb, uid2);
     r = ap2_ds_send_pb(c, &pb);
     atv_buf_free(&pb);
     if (r < 0) { ap2_mrp_close(c); return ap2_fail(c, "MRP SET_CONNECTION_STATE send failed"); }
 
+    /* Step C: CLIENT_UPDATES_CONFIG (subscribe to Now Playing updates) */
     memset(&pb, 0, sizeof pb);
-    mrp_build_client_updates_config(&pb);
+    mrp_build_client_updates_config(&pb, 1, 0, req2, uid3);
     r = ap2_ds_send_pb(c, &pb);
     atv_buf_free(&pb);
     if (r < 0) { ap2_mrp_close(c); return ap2_fail(c, "MRP CLIENT_UPDATES_CONFIG send failed"); }
 
-    c->connected = 1;
+    wr = ap2_wait_mrp_reply(c, req2, 0, timeout_ms);
+    if (wr < 0) { ap2_mrp_close(c); return -1; }
+
+    /* Step D: GET_KEYBOARD_SESSION + brief drain for initial SET_STATE burst */
+    memset(&pb, 0, sizeof pb);
+    mrp_build_get_keyboard_session(&pb, req3, uid4);
+    r = ap2_ds_send_pb(c, &pb);
+    atv_buf_free(&pb);
+    if (r < 0) { ap2_mrp_close(c); return ap2_fail(c, "MRP GET_KEYBOARD_SESSION send failed"); }
+
+    wr = ap2_wait_mrp_reply(c, req3, 0, 1200);
+    if (wr < 0) { ap2_mrp_close(c); return -1; }
+
+    if (ap2_wait_mrp_reply(c, NULL, 0, 250) < 0) { ap2_mrp_close(c); return -1; }
+
     c->last_feedback_ms = plg_mono_ms();
     return 0;
 }

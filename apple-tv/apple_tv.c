@@ -172,10 +172,12 @@ static void emit_now_playing(const mrp_now_playing_t *np, const char *device_hos
                      ID, mrp_state_str(st), dev_e, host_e, title_e, artist_e, album_e, app_e, dur, el);
     if (n <= 0 || (size_t)n >= sizeof(json)) return;
 
+    const char *hub_sock = getenv("HARMONY_HUB_SOCKET");
+    if (!hub_sock || !hub_sock[0]) hub_sock = HUB_SOCK_PATH;
     struct sockaddr_un dst;
     memset(&dst, 0, sizeof(dst));
     dst.sun_family = AF_UNIX;
-    snprintf(dst.sun_path, sizeof(dst.sun_path), "%s", HUB_SOCK_PATH);
+    snprintf(dst.sun_path, sizeof(dst.sun_path), "%s", hub_sock);
     (void)sendto(s_ipc_fd, json, (size_t)n, MSG_DONTWAIT, (struct sockaddr *)&dst, sizeof(dst));
 
     s_mrp_last_emit_ms = now;
@@ -1194,6 +1196,7 @@ int main(int argc, char **argv) {
     s_ipc_fd = sfd;
     sess_init_all();
     ap2_mrp_init(&s_mrp, on_mrp_now_playing, NULL);
+    s_mrp.debug = s_debug;
 
     char buf[4096];
     while (plg_running) {

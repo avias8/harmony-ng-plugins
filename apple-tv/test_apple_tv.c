@@ -220,6 +220,36 @@ static void test_mdns_and_maps(void) {
     assert(atv_resolve_app("unknown") == NULL);
 }
 
+static void assert_mrp_envelope_order(const atv_buf_t *pb, uint32_t expect_type, int expect_req_id) {
+    assert(pb->len >= 40);
+    assert(pb->p[0] == 0x08);
+    mrp_pbr_t r = { pb->p, pb->len, 0 };
+    uint32_t f, w, prev_f = 0;
+    uint64_t u;
+    const uint8_t *b;
+    size_t bl;
+    int saw_type = 0, saw_req = 0, saw_err0 = 0, saw_uid = 0;
+    while (mrp_pbr_next(&r, &f, &w, &u, &b, &bl) > 0) {
+        assert(f > prev_f);
+        prev_f = f;
+        if (f == 1 && w == 0) { assert(u == expect_type); saw_type = 1; }
+        else if (f == 2 && w == 2) { assert(bl > 0); saw_req = 1; }
+        else if (f == 4 && w == 0) { assert(u == 0); saw_err0 = 1; }
+        else if (f == 85 && w == 2) { assert(bl == 36); saw_uid = 1; }
+    }
+    assert(r.pos == r.len);
+    assert(saw_type && saw_err0 && saw_uid);
+    assert(saw_req == expect_req_id);
+}
+
+static void mrp_make_player_path(atv_buf_t *pp, const char *bundle_id, const char *display_name) {
+    atv_buf_t cli = {0};
+    mrp_pb_str(&cli, 2, bundle_id);
+    if (display_name && display_name[0]) mrp_pb_str(&cli, 7, display_name);
+    mrp_pb_msg(pp, 2, &cli);
+    atv_buf_free(&cli);
+}
+
 static void test_bplist_mrp_and_hap(void) {
     /* Binary plist roundtrip */
     bp_writer w;
@@ -270,38 +300,127 @@ static void test_bplist_mrp_and_hap(void) {
     hap_stream_free(&tx); hap_stream_free(&rx);
     atv_buf_free(&ct);
 
-    /* MRP outbound builders + SET_STATE Now Playing parse */
+    /* MRP outbound builders: verify ascending field order, errorCode=0, uniqueIdentifier (field 85) */
+    const char *uid1 = "11111111-2222-4333-8444-555555555551";
+    const char *req1 = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEE1";
     atv_buf_t pb = {0};
-    mrp_build_device_info(&pb, "11111111-2222-4333-8444-555555555555", "Theatre Hub");
-    assert(pb.len > 20);
-    atv_buf_free(&pb);
-    memset(&pb, 0, sizeof pb);
-    mrp_build_set_connection_state(&pb);
-    assert(pb.len > 4);
-    atv_buf_free(&pb);
-    memset(&pb, 0, sizeof pb);
-    mrp_build_client_updates_config(&pb);
-    assert(pb.len > 4);
+    mrp_build_device_info(&pb, uid1, "Theatre Hub", req1, uid1);
+    assert_mrp_envelope_order(&pb, MRP_DEVICE_INFO, 1);
     atv_buf_free(&pb);
 
-    atv_buf_t npi = {0}, ss = {0}, full = {0}, wrapped = {0};
-    mrp_pb_str(&npi, 9, "Severance");
-    mrp_pb_str(&npi, 2, "Apple TV+");
-    mrp_pb_msg(&ss, 1, &npi);
-    mrp_pb_str(&ss, 5, "Apple TV");
-    mrp_pb_uint(&ss, 6, 1);
-    mrp_pb_uint(&full, 1, MRP_SET_STATE);
-    mrp_pb_msg(&full, 9, &ss);
+    memset(&pb, 0, sizeof pb);
+    mrp_build_set_connection_state(&pb, uid1);
+    assert_mrp_envelope_order(&pb, MRP_SET_CONNECTION_STATE, 0);
+    atv_buf_free(&pb);
+
+    memset(&pb, 0, sizeof pb);
+    mrp_build_client_updates_config(&pb, 1, 0, req1, uid1);
+    assert_mrp_envelope_order(&pb, MRP_CLIENT_UPDATES_CONFIG, 1);
+    atv_buf_free(&pb);
+
+    memset(&pb, 0, sizeof pb);
+    mrp_build_get_keyboard_session(&pb, req1, uid1);
+    assert_mrp_envelope_order(&pb, MRP_GET_KEYBOARD_SESSION, 1);
+    atv_buf_free(&pb);
+
+    /* Multi-client tracker test:
+     * 1) Netflix Playing with queue location=1 (picks "Episode 2")
+     * 2) PineBoard Stopped afterwards must NOT clobber Netflix
+     * 3) UPDATE_CONTENT_ITEM updates elapsedTime without wiping title/artist
+     * 4) Netflix Paused -> effective state Paused with "Episode 2"
+     * 5) REMOVE_CLIENT(Netflix) -> effective state Stopped */
+    mrp_tracker_t tr;
+    mrp_tracker_init(&tr);
+
+    atv_buf_t m0 = {0}, ci0 = {0}, m1 = {0}, ci1 = {0}, pq = {0}, pp = {0}, ss = {0}, full = {0}, wrapped = {0};
+    mrp_pb_str(&m0, 1, "Episode 1");
+    mrp_pb_str(&ci0, 1, "item-1");
+    mrp_pb_msg(&ci0, 2, &m0);
+    mrp_pb_str(&m1, 1, "Episode 2");
+    mrp_pb_str(&m1, 7, "Sci-Fi Show");
+    mrp_pb_str(&ci1, 1, "item-2");
+    mrp_pb_msg(&ci1, 2, &m1);
+    mrp_pb_uint(&pq, 1, 1); /* location = 1 */
+    mrp_pb_msg(&pq, 2, &ci0);
+    mrp_pb_msg(&pq, 2, &ci1);
+    mrp_make_player_path(&pp, "com.netflix.Netflix", "");
+    mrp_pb_msg(&ss, 3, &pq);
+    mrp_pb_uint(&ss, 6, 1); /* Playing */
+    mrp_pb_msg(&ss, 9, &pp);
+    mrp_pb_envelope(&full, MRP_SET_STATE, NULL, 9, &ss, uid1);
     mrp_wrap_varint(&wrapped, full.p, full.len);
-    mrp_now_playing_t np;
-    mrp_np_clear(&np);
-    assert(mrp_parse_stream(&np, wrapped.p, wrapped.len) == 1);
-    assert(np.changed == 1 && np.state == NP_STATE_PLAYING);
-    assert(strcmp(np.title, "Severance") == 0);
-    assert(strcmp(np.artist, "Apple TV+") == 0);
-    assert(strcmp(np.app, "Apple TV") == 0);
+    assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
+    assert(tr.np.changed == 1 && tr.np.state == NP_STATE_PLAYING);
+    assert(strcmp(tr.np.title, "Episode 2") == 0);
+    assert(strcmp(tr.np.artist, "Sci-Fi Show") == 0);
+    assert(strcmp(tr.np.app, "Netflix") == 0);
+    atv_buf_free(&m0); atv_buf_free(&ci0); atv_buf_free(&m1); atv_buf_free(&ci1);
+    atv_buf_free(&pq); atv_buf_free(&pp); atv_buf_free(&ss); atv_buf_free(&full); atv_buf_free(&wrapped);
+
+    /* SET_NOW_PLAYING_CLIENT -> com.netflix.Netflix */
+    atv_buf_t cli = {0}, snpc = {0};
+    memset(&full, 0, sizeof full); memset(&wrapped, 0, sizeof wrapped);
+    mrp_pb_str(&cli, 2, "com.netflix.Netflix");
+    mrp_pb_msg(&snpc, 1, &cli);
+    mrp_pb_envelope(&full, MRP_SET_NOW_PLAYING_CLIENT, NULL, 50, &snpc, uid1);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
+    assert(strcmp(tr.active_bundle, "com.netflix.Netflix") == 0);
+    atv_buf_free(&cli); atv_buf_free(&snpc); atv_buf_free(&full); atv_buf_free(&wrapped);
+
+    /* Idle PineBoard SET_STATE (Stopped) must NOT overwrite Netflix */
+    memset(&pp, 0, sizeof pp); memset(&ss, 0, sizeof ss); memset(&full, 0, sizeof full); memset(&wrapped, 0, sizeof wrapped);
+    mrp_make_player_path(&pp, "com.apple.PineBoard", "Home");
+    mrp_pb_uint(&ss, 6, 3); /* Stopped */
+    mrp_pb_msg(&ss, 9, &pp);
+    mrp_pb_envelope(&full, MRP_SET_STATE, NULL, 9, &ss, uid1);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
+    assert(tr.np.state == NP_STATE_PLAYING && strcmp(tr.np.title, "Episode 2") == 0 && strcmp(tr.np.app, "Netflix") == 0);
+    atv_buf_free(&pp); atv_buf_free(&ss); atv_buf_free(&full); atv_buf_free(&wrapped);
+
+    /* UPDATE_CONTENT_ITEM merges elapsedTime without wiping title/artist */
+    double el = 42.0; uint64_t el_u = 0; memcpy(&el_u, &el, 8);
+    atv_buf_t um = {0}, uci = {0}, upd = {0};
+    memset(&pp, 0, sizeof pp); memset(&full, 0, sizeof full); memset(&wrapped, 0, sizeof wrapped);
+    mrp_pb_tag(&um, 35, 1);
+    uint8_t le[8];
+    for (int i = 0; i < 8; i++) le[i] = (uint8_t)(el_u >> (8 * i));
+    atv_buf_put(&um, le, 8);
+    mrp_pb_str(&uci, 1, "item-2");
+    mrp_pb_msg(&uci, 2, &um);
+    mrp_make_player_path(&pp, "com.netflix.Netflix", "");
+    mrp_pb_msg(&upd, 1, &uci);
+    mrp_pb_msg(&upd, 2, &pp);
+    mrp_pb_envelope(&full, MRP_UPDATE_CONTENT_ITEM, NULL, 60, &upd, uid1);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
+    assert(tr.np.state == NP_STATE_PLAYING && (int)tr.np.elapsed_s == 42);
+    assert(strcmp(tr.np.title, "Episode 2") == 0 && strcmp(tr.np.artist, "Sci-Fi Show") == 0);
+    atv_buf_free(&um); atv_buf_free(&uci); atv_buf_free(&upd); atv_buf_free(&pp); atv_buf_free(&full); atv_buf_free(&wrapped);
+
+    /* Netflix Paused */
+    memset(&pp, 0, sizeof pp); memset(&ss, 0, sizeof ss); memset(&full, 0, sizeof full); memset(&wrapped, 0, sizeof wrapped);
+    mrp_make_player_path(&pp, "com.netflix.Netflix", "");
+    mrp_pb_uint(&ss, 6, 2); /* Paused */
+    mrp_pb_msg(&ss, 9, &pp);
+    mrp_pb_envelope(&full, MRP_SET_STATE, NULL, 9, &ss, uid1);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
+    assert(tr.np.changed == 1 && tr.np.state == NP_STATE_PAUSED && strcmp(tr.np.title, "Episode 2") == 0);
+    atv_buf_free(&pp); atv_buf_free(&ss); atv_buf_free(&full); atv_buf_free(&wrapped);
+
+    /* REMOVE_CLIENT(Netflix) -> Stopped */
+    memset(&cli, 0, sizeof cli); memset(&full, 0, sizeof full); memset(&wrapped, 0, sizeof wrapped);
+    atv_buf_t rem = {0};
+    mrp_pb_str(&cli, 2, "com.netflix.Netflix");
+    mrp_pb_msg(&rem, 1, &cli);
+    mrp_pb_envelope(&full, MRP_REMOVE_CLIENT, NULL, 57, &rem, uid1);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
+    assert(tr.np.changed == 1 && tr.np.state == NP_STATE_STOPPED && tr.np.title[0] == '\0');
     assert(strcmp(mrp_friendly_app("com.netflix.Netflix"), "Netflix") == 0);
-    atv_buf_free(&npi); atv_buf_free(&ss); atv_buf_free(&full); atv_buf_free(&wrapped);
+    atv_buf_free(&cli); atv_buf_free(&rem); atv_buf_free(&full); atv_buf_free(&wrapped);
 }
 
 int main(void) {
