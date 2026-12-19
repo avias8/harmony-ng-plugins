@@ -1272,14 +1272,18 @@ int main(int argc, char **argv) {
                 if (plg_streq(m.command, "PowerOn")) {
                     send_hid_event(s, HID_WAKE, COMP_BTN_DOWN);
                     send_hid_event(s, HID_WAKE, COMP_BTN_UP);
+                    mrp_ensure(m.host, ap_port, dev_id);
                 } else if (plg_streq(m.command, "PowerOff")) {
                     send_hid_event(s, HID_SLEEP, COMP_BTN_DOWN);
                     send_hid_event(s, HID_SLEEP, COMP_BTN_UP);
+                    if (strcmp(s_mrp_host, m.host) == 0) mrp_stop();
                 } else {
                     int att = fetch_attention_state(s);
                     atv_hid_cmd_t pcmd = (att == 1) ? HID_WAKE : HID_SLEEP;
                     send_hid_event(s, pcmd, COMP_BTN_DOWN);
                     send_hid_event(s, pcmd, COMP_BTN_UP);
+                    if (pcmd == HID_WAKE) mrp_ensure(m.host, ap_port, dev_id);
+                    else if (strcmp(s_mrp_host, m.host) == 0) mrp_stop();
                 }
             } else if (plg_streq(m.command, "PowerOn") || plg_streq(m.command, "PowerToggle")) {
                 if (wol_wake(s_data_dir, m.host, mac, "", 0) != 0) {
@@ -1292,6 +1296,7 @@ int main(int argc, char **argv) {
         if (is_app) {
             atv_sess_t *s = NULL;
             if (sess_connect(m.host, cfg_port, &s) != 0) continue;
+            mrp_ensure(m.host, ap_port, dev_id);
             if (plg_prefix(m.command, "http://") || plg_prefix(m.command, "https://")) {
                 send_launch_app(s, m.command, 1);
             } else {
@@ -1311,6 +1316,7 @@ int main(int argc, char **argv) {
             if (!plg_once(&m)) continue; /* one request each: holds and releases add nothing */
             atv_sess_t *s = NULL;
             if (sess_connect(m.host, cfg_port, &s) != 0) continue;
+            mrp_ensure(m.host, ap_port, dev_id);
             if (s->held_cmd != HID_UNKNOWN) {
                 send_hid_event(s, s->held_cmd, COMP_BTN_UP);
                 s->held_cmd = HID_UNKNOWN;
