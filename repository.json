@@ -30,23 +30,25 @@
       "id": "apple-tv",
       "kind": "device",
       "name": "Apple TV (Companion Link)",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "author": "Harmony-NG Community",
-      "description": "Control Apple TV HD and 4K (tvOS 13+) over local network via Companion Link (4-digit PIN pairing, mDNS port discovery, remote holds, apps, power, Wake-on-LAN). Protocol based on pyatv documentation (pyatv.dev/documentation/, MIT).",
+      "description": "Control Apple TV HD and 4K (tvOS 13+) over local network via Companion Link (4-digit PIN pairing, mDNS port discovery, remote holds, apps, power, Wake-on-LAN) with live Now Playing metadata over AirPlay 2 / MediaRemoteProtocol. Protocol based on pyatv documentation (pyatv.dev/documentation/, MIT).",
       "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/apple-tv",
       "platform": "v4",
       "min_harmony_version": "4.0.0",
-      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.1.2/apple-tv-plugin.tar.gz",
-      "sha256": "4d3cd6939b7a16c2b95b0f541f97e6e00eda4350aa02042cd658be1d833ca9bf",
-      "download_bytes": 30491,
-      "unpacked_bytes": 59734,
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.2.0/apple-tv-plugin.tar.gz",
+      "sha256": "1d1add1808db1a577d83b7623a0bdf07033a981c786465228eac2471c5b73066",
+      "download_bytes": 49178,
+      "unpacked_bytes": 95890,
       "next": [
         {
-          "version": "1.1.2",
-          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.1.2/apple-tv-plugin-v4-time64.tar.gz",
-          "sha256": "8cb906a96f601ad45caea3320cbeebd175ed87a0b7b6ba75d69d7ca7a3b4030f",
+          "version": "1.2.0",
+          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/apple-tv-v1.2.0/apple-tv-plugin-v4-time64.tar.gz",
+          "sha256": "ec65b586a7dac70b15fdfa63dbef33b61cccb06e6361e4334adeec30e1fbe60e",
           "min_harmony_version": "4.0.0",
-          "platform": "v4-time64"
+          "platform": "v4-time64",
+          "download_bytes": 54345,
+          "unpacked_bytes": 140209
         }
       ],
       "device_definition": {
