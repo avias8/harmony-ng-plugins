@@ -420,7 +420,64 @@ static void test_bplist_mrp_and_hap(void) {
     assert(mrp_parse_stream_ex(&tr, wrapped.p, wrapped.len) == 1);
     assert(tr.np.changed == 1 && tr.np.state == NP_STATE_STOPPED && tr.np.title[0] == '\0');
     assert(strcmp(mrp_friendly_app("com.netflix.Netflix"), "Netflix") == 0);
+    assert(strcmp(mrp_friendly_app("com.crunchyroll.iphone"), "Crunchyroll") == 0);
     atv_buf_free(&cli); atv_buf_free(&rem); atv_buf_free(&full); atv_buf_free(&wrapped);
+
+    /* Multi-message single-buffer burst must preserve tr.np.changed == 1 */
+    mrp_tracker_t tr2;
+    mrp_tracker_init(&tr2);
+    atv_buf_t burst = {0}, npi = {0}, bss = {0}, bfull = {0}, pss = {0}, pfull = {0}, ack = {0};
+    mrp_pb_str(&npi, 9, "Jingle Bells");
+    mrp_pb_str(&npi, 2, "Joy Oladokun");
+    memset(&pp, 0, sizeof pp);
+    mrp_make_player_path(&pp, "com.apple.TVMusic", "Music");
+    mrp_pb_msg(&bss, 1, &npi);
+    mrp_pb_uint(&bss, 6, 1); /* Playing */
+    mrp_pb_msg(&bss, 9, &pp);
+    mrp_pb_envelope(&bfull, MRP_SET_STATE, NULL, 9, &bss, uid1);
+    mrp_wrap_varint(&burst, bfull.p, bfull.len);
+
+    memset(&pp, 0, sizeof pp);
+    mrp_make_player_path(&pp, "com.apple.PineBoard", "Home");
+    mrp_pb_uint(&pss, 6, 3); /* Stopped */
+    mrp_pb_msg(&pss, 9, &pp);
+    mrp_pb_envelope(&pfull, MRP_SET_STATE, NULL, 9, &pss, uid1);
+    mrp_wrap_varint(&burst, pfull.p, pfull.len);
+
+    mrp_pb_envelope(&ack, 0, req1, 0, NULL, uid1);
+    mrp_wrap_varint(&burst, ack.p, ack.len);
+
+    assert(mrp_parse_stream_ex(&tr2, burst.p, burst.len) == 3);
+    assert(tr2.np.changed == 1 && tr2.np.state == NP_STATE_PLAYING);
+    assert(strcmp(tr2.np.title, "Jingle Bells") == 0 && strcmp(tr2.np.artist, "Joy Oladokun") == 0);
+    atv_buf_free(&burst); atv_buf_free(&npi); atv_buf_free(&bss); atv_buf_free(&bfull);
+    atv_buf_free(&pp); atv_buf_free(&pss); atv_buf_free(&pfull); atv_buf_free(&ack);
+
+    /* tvOS 27.2: SET_NOW_PLAYING_PLAYER (ext 51 wrapping PlayerPath in field 1) switches active client;
+     * when foreground app stops, suspended background PAUSED app (Disney+) must NOT leak as active. */
+    mrp_tracker_t tr3;
+    mrp_tracker_init(&tr3);
+    atv_buf_t dnpi = {0}, dss = {0}, dfull = {0}, dwrap = {0}, snpp = {0};
+    memset(&pp, 0, sizeof pp);
+    mrp_pb_str(&dnpi, 9, "Modern Family");
+    mrp_make_player_path(&pp, "com.disney.disneyplus", "");
+    mrp_pb_msg(&dss, 1, &dnpi);
+    mrp_pb_uint(&dss, 6, 2); /* Paused */
+    mrp_pb_msg(&dss, 9, &pp);
+    mrp_pb_envelope(&dfull, MRP_SET_STATE, NULL, 9, &dss, uid1);
+    mrp_wrap_varint(&dwrap, dfull.p, dfull.len);
+    assert(mrp_parse_stream_ex(&tr3, dwrap.p, dwrap.len) == 1);
+    atv_buf_free(&dnpi); atv_buf_free(&dss); atv_buf_free(&dfull); atv_buf_free(&dwrap);
+
+    memset(&pp, 0, sizeof pp); memset(&full, 0, sizeof full); memset(&wrapped, 0, sizeof wrapped);
+    mrp_make_player_path(&pp, "com.apple.TVMusic", "Music");
+    mrp_pb_msg(&snpp, 1, &pp);
+    mrp_pb_envelope(&full, MRP_SET_NOW_PLAYING_PLAYER, NULL, 51, &snpp, uid1);
+    mrp_wrap_varint(&wrapped, full.p, full.len);
+    assert(mrp_parse_stream_ex(&tr3, wrapped.p, wrapped.len) == 1);
+    assert(strcmp(tr3.active_bundle, "com.apple.TVMusic") == 0);
+    assert(tr3.np.state == NP_STATE_STOPPED && tr3.np.title[0] == '\0');
+    atv_buf_free(&pp); atv_buf_free(&snpp); atv_buf_free(&full); atv_buf_free(&wrapped);
 }
 
 int main(void) {

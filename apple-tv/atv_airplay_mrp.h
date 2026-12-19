@@ -860,9 +860,9 @@ ATV_AP2_FN int ap2_mrp_connect(ap2_mrp_conn *c, const char *host, int port,
     atv_buf_free(&pb);
     if (r < 0) { ap2_mrp_close(c); return ap2_fail(c, "MRP SET_CONNECTION_STATE send failed"); }
 
-    /* Step C: CLIENT_UPDATES_CONFIG (subscribe to Now Playing updates) */
+    /* Step C: CLIENT_UPDATES_CONFIG (pyatv field polarity: field 1=1, field 2=0 subscribes to Now Playing without raw artwork) */
     memset(&pb, 0, sizeof pb);
-    mrp_build_client_updates_config(&pb, 1, 0, req2, uid3);
+    mrp_build_client_updates_config(&pb, 0, 1, req2, uid3);
     r = ap2_ds_send_pb(c, &pb);
     atv_buf_free(&pb);
     if (r < 0) { ap2_mrp_close(c); return ap2_fail(c, "MRP CLIENT_UPDATES_CONFIG send failed"); }

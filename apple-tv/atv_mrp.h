@@ -63,6 +63,7 @@ typedef struct {
 typedef struct {
     mrp_client_slot_t clients[MRP_MAX_CLIENTS];
     char active_bundle[96];
+    int saw_now_playing_client;
     uint64_t tick;
     mrp_now_playing_t np;
     uint64_t last_type;
@@ -245,6 +246,7 @@ ATV_MRP_FN const char *mrp_friendly_app(const char *bid) {
     if (!strcmp(bid, "tv.twitch")) return "Twitch";
     if (!strcmp(bid, "org.xbmc.kodi-tvos")) return "Kodi";
     if (!strcmp(bid, "com.firecore.infuse")) return "Infuse";
+    if (!strcmp(bid, "com.crunchyroll.iphone")) return "Crunchyroll";
     return bid;
 }
 
@@ -545,6 +547,7 @@ ATV_MRP_FN int mrp_slot_is_active(const mrp_client_slot_t *s) {
 }
 
 ATV_MRP_FN void mrp_resolve_effective(mrp_tracker_t *tr) {
+    int prev_changed = tr->np.changed;
     const mrp_client_slot_t *best = NULL;
 
     /* 1. Prefer active_bundle when it is actively playing/paused-with-title/loading */
@@ -564,8 +567,9 @@ ATV_MRP_FN void mrp_resolve_effective(mrp_tracker_t *tr) {
         }
     }
 
-    /* 3. Fallback: most-recently-updated PAUSED slot with a title */
-    if (!best) {
+    /* 3. Only when active_bundle is unknown: allow PAUSED/LOADING fallbacks.
+     * When active_bundle IS known and idle/stopped, do not leak suspended background apps. */
+    if (!best && !tr->active_bundle[0]) {
         uint64_t best_seq = 0;
         for (int i = 0; i < MRP_MAX_CLIENTS; i++) {
             const mrp_client_slot_t *c = &tr->clients[i];
@@ -575,8 +579,7 @@ ATV_MRP_FN void mrp_resolve_effective(mrp_tracker_t *tr) {
         }
     }
 
-    /* 4. Fallback: most-recently-updated LOADING slot with a title */
-    if (!best) {
+    if (!best && !tr->active_bundle[0]) {
         uint64_t best_seq = 0;
         for (int i = 0; i < MRP_MAX_CLIENTS; i++) {
             const mrp_client_slot_t *c = &tr->clients[i];
@@ -617,7 +620,7 @@ ATV_MRP_FN void mrp_resolve_effective(mrp_tracker_t *tr) {
     }
 
     tr->np = eff;
-    tr->np.changed = changed;
+    tr->np.changed = prev_changed || changed;
 }
 
 ATV_MRP_FN int mrp_parse_message_ex(mrp_tracker_t *tr, const uint8_t *msg, size_t len) {
@@ -669,6 +672,7 @@ ATV_MRP_FN int mrp_parse_message_ex(mrp_tracker_t *tr, const uint8_t *msg, size_
         mrp_resolve_effective(tr);
         return 1;
     case MRP_SET_NOW_PLAYING_CLIENT:
+        tr->saw_now_playing_client = 1;
         if (ext_p) {
             mrp_pbr_t sr = { ext_p, ext_len, 0 };
             char bid[96] = {0}, disp[64] = {0};
@@ -686,10 +690,13 @@ ATV_MRP_FN int mrp_parse_message_ex(mrp_tracker_t *tr, const uint8_t *msg, size_
         return 1;
     case MRP_SET_NOW_PLAYING_PLAYER:
         if (ext_p) {
+            mrp_pbr_t sr = { ext_p, ext_len, 0 };
             char bid[96] = {0}, disp[64] = {0};
-            mrp_read_player_path_fields(ext_p, ext_len, bid, disp);
+            while (mrp_pbr_next(&sr, &f, &w, &u, &b, &bl) > 0) {
+                if (w == 2 && f == 1) mrp_read_player_path_fields(b, bl, bid, disp);
+            }
             if (bid[0]) {
-                if (!tr->active_bundle[0])
+                if (!tr->saw_now_playing_client || !tr->active_bundle[0])
                     mrp_set_str(tr->active_bundle, sizeof tr->active_bundle, bid);
                 mrp_client_slot_t *s = mrp_find_slot(tr, bid, 1);
                 mrp_slot_apply_app(s, bid, disp);
