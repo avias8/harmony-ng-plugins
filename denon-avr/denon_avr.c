@@ -8,6 +8,8 @@
  *   resolution, muted) and report via HARMONY_HUB_SOCKET within the 1/s limit.
  * - Denon/Marantz receivers accept only one concurrent Telnet client; set
  *   config.transport="http" if another tool holds port 23.
+ * - Asks the receiver for the names its inputs were given (Source Rename, AppCommand.xml)
+ *   and reports the input under them.
  * - Streams GET /api/inventory incrementally (HTTP/1.0, no total size cap) and
  *   reports only devices with stateSource == "plugin" (never command-only ones).
  */
@@ -20,6 +22,7 @@
 #define LEGACY_HTTP_PORT 80
 #define MAX_DEVS 8
 #define MAX_INPUTS 32
+#define MAX_NAMES 24              /* inputs the receiver names itself */
 #define RX_BUF 2048
 #define TX_BUF 1024
 #define DEFAULT_MAX_VOL_TENTHS 980
@@ -63,6 +66,15 @@
 #ifndef INVENTORY_MS
 #define INVENTORY_MS 60000
 #endif
+#ifndef NAMES_MS
+#define NAMES_MS 600000           /* asked again, for an input renamed on the receiver */
+#endif
+#ifndef NAMES_RETRY_MS
+#define NAMES_RETRY_MS 60000
+#endif
+#ifndef NAMES_TIMEOUT_MS
+#define NAMES_TIMEOUT_MS 4000
+#endif
 #ifndef HUB_API_PORT
 #define HUB_API_PORT 8089
 #endif
@@ -89,7 +101,7 @@ static const map_entry_t s_inputs[] = {
     {"InputBT",            "BT"},
     {"InputTuner",         "TUNER"},
     {"InputNetwork",       "NET"},
-    {"InputHEOS",          "HEOS"},
+    {"InputHEOS",          "NET"},   /* the receiver calls NET "HEOS Music" */
     {"InputPhono",         "PHONO"},
     {"InputCD",            "CD"},
     {"Input8K",            "8K"},
@@ -99,6 +111,13 @@ static const map_entry_t s_inputs[] = {
     {"InputSpotify",       "SPOTIFY"},
     {"InputPandora",       "PANDORA"},
     {"InputHDRadio",       "HDRADIO"},
+    {"InputAux3",          "AUX3"},
+    {"InputAux4",          "AUX4"},
+    {"InputAux5",          "AUX5"},
+    {"InputAux6",          "AUX6"},
+    {"InputAux7",          "AUX7"},
+    {"InputSiriusXM",      "SIRIUSXM"},
+    {"InputFavorites",     "FAVORITES"},
     {NULL, NULL}
 };
 
@@ -113,6 +132,15 @@ static const map_entry_t s_soundmodes[] = {
     {"SoundMultiChStereo", "MCH STEREO"},
     {"SoundDolby",         "DOLBY DIGITAL"},
     {"SoundDTS",           "DTS SURROUND"},
+    {"SoundAuro3D",        "AURO3D"},
+    {"SoundVirtual",       "VIRTUAL"},
+    {"SoundMatrix",        "MATRIX"},
+    {"SoundRockArena",     "ROCK ARENA"},
+    {"SoundJazzClub",      "JAZZ CLUB"},
+    {"SoundMonoMovie",     "MONO MOVIE"},
+    {"SoundVideoGame",     "VIDEO GAME"},
+    {"SoundModeNext",      "RIGHT"},
+    {"SoundModePrevious",  "LEFT"},
     {NULL, NULL}
 };
 
@@ -121,6 +149,7 @@ static const map_entry_t s_direct_cmds[] = {
     {"QuickSelect2",  "MSQUICK2"},
     {"QuickSelect3",  "MSQUICK3"},
     {"QuickSelect4",  "MSQUICK4"},
+    {"QuickSelect5",  "MSQUICK5"},
     {"SmartSelect1",  "MSSMART1"},
     {"SmartSelect2",  "MSSMART2"},
     {"SmartSelect3",  "MSSMART3"},
@@ -143,6 +172,59 @@ static const map_entry_t s_direct_cmds[] = {
     {"MainZoneOn",    "ZMON"},
     {"MainZoneOff",   "ZMOFF"},
     {"SystemStandby", "PWSTANDBY"},
+    /* the names the Hub's remotes look for */
+    {"DirectionUp",    "MNCUP"},
+    {"DirectionDown",  "MNCDN"},
+    {"DirectionLeft",  "MNCLT"},
+    {"DirectionRight", "MNCRT"},
+    {"Up",             "MNCUP"},
+    {"Down",           "MNCDN"},
+    {"Left",           "MNCLT"},
+    {"Right",          "MNCRT"},
+    {"Select",         "MNENT"},
+    {"OK",             "MNENT"},
+    {"Back",           "MNRTN"},
+    {"Exit",           "MNRTN"},
+    {"Menu",           "MNMEN ON"},
+    {"Options",        "MNOPT"},
+    {"ChannelLevel",   "MNCHL"},
+    {"AllZoneStereoOn",  "MNZST ON"},
+    {"AllZoneStereoOff", "MNZST OFF"},
+    /* network, HEOS and USB playback */
+    {"Play",           "NS9A"},
+    {"Pause",          "NS9B"},
+    {"Stop",           "NS9C"},
+    {"NextTrack",      "NS9D"},
+    {"PreviousTrack",  "NS9E"},
+    {"TunerPresetUp",   "TPANUP"},
+    {"TunerPresetDown", "TPANDOWN"},
+    {"TunerUp",         "TFANUP"},
+    {"TunerDown",       "TFANDOWN"},
+    {"SleepOff",       "SLPOFF"},
+    {"Sleep30",        "SLP030"},
+    {"Sleep60",        "SLP060"},
+    {"Sleep90",        "SLP090"},
+    {"Sleep120",       "SLP120"},
+    {"ToneControlOn",  "PSTONE CTRL ON"},
+    {"ToneControlOff", "PSTONE CTRL OFF"},
+    {"BassUp",         "PSBAS UP"},
+    {"BassDown",       "PSBAS DOWN"},
+    {"TrebleUp",       "PSTRE UP"},
+    {"TrebleDown",     "PSTRE DOWN"},
+    {"SubwooferUp",    "PSSWL UP"},
+    {"SubwooferDown",  "PSSWL DOWN"},
+    {"DialogLevelUp",   "PSDIL UP"},
+    {"DialogLevelDown", "PSDIL DOWN"},
+    {"CinemaEQOn",     "PSCINEMA EQ.ON"},
+    {"CinemaEQOff",    "PSCINEMA EQ.OFF"},
+    {"DynamicVolumeHeavy",  "PSDYNVOL HEV"},
+    {"DynamicVolumeMedium", "PSDYNVOL MED"},
+    {"DynamicVolumeLight",  "PSDYNVOL LIT"},
+    {"DynamicVolumeOff",    "PSDYNVOL OFF"},
+    {"HDMIOutAuto",    "VSMONIAUTO"},
+    {"HDMIOut1",       "VSMONI1"},
+    {"HDMIOut2",       "VSMONI2"},
+    {"Dimmer",         "DIM SEL"},
     {NULL, NULL}
 };
 
@@ -150,6 +232,11 @@ typedef struct {
     char name[64];
     char command[64];
 } dev_input_t;
+
+typedef struct {
+    char code[16];
+    char name[64];
+} src_name_t;
 
 typedef struct {
     char device_id[64];
@@ -165,6 +252,11 @@ typedef struct {
     int seen_in_inv;
     int n_inputs;
     dev_input_t inputs[MAX_INPUTS];
+    int n_names;               /* the receiver's own names (Source Rename) */
+    src_name_t names[MAX_NAMES];
+    uint64_t next_names_ms;
+    int names_fails;
+    int names_legacy_port;     /* ask port 80 next: nothing listens on 8080 */
 
     /* Telnet connection */
     int sock;
@@ -244,36 +336,117 @@ static const char *lookup_cmd_for_input_code(const char *code) {
     return NULL;
 }
 
+/* The SI code a command of the Hub's input list selects, NULL when it is none */
+static const char *input_code_of(const char *command) {
+    const char *code = lookup_code(s_inputs, command);
+    if (code) return code;
+    if (plg_prefix(command, "Input:") && command[6]) return command + 6;
+    if (plg_prefix(command, "Raw:SI") && command[6]) return command + 6;
+    return NULL;
+}
+
+/* The names the receiver's XML gives its inputs, for their SI codes */
+static const char *code_of_source(const char *name) {
+    static const map_entry_t m[] = {
+        {"CBL/SAT", "SAT/CBL"}, {"Blu-ray", "BD"}, {"Media Player", "MPLAY"}, {"TV AUDIO", "TV"},
+        {"NETWORK", "NET"}, {"Online Music", "NET"}, {"HEOS Music", "NET"}, {"Bluetooth", "BT"},
+        {"iPod/USB", "USB/IPOD"}, {"AUX", "AUX1"}, {"FM", "TUNER"}, {"HD Radio", "HDRADIO"},
+        {"Internet Radio", "IRADIO"}, {"Media Server", "SERVER"}, {NULL, NULL}
+    };
+    const char *code = lookup_code(m, name);
+    if (code) return code;
+    for (const map_entry_t *e = s_inputs; e->cmd; e++) if (plg_streq(e->code, name)) return e->code;
+    return NULL;
+}
+
+/* An InputFuncSelect text is the SI code, the source's own name or, on some models, the
+ * name the user gave it: the code of any of them, else the text itself. */
+static const char *code_of_text(const denon_dev_t *d, const char *text) {
+    const char *code = code_of_source(text);
+    for (int i = 0; !code && i < d->n_names; i++) if (plg_streq(d->names[i].name, text)) code = d->names[i].code;
+    return code ? code : text;
+}
+
+/* The input name to report for a code. With an input list on the Hub: its entry whose command
+ * selects the input, else the one with the receiver's name or the code (the Hub drops any
+ * other name). Without one: the receiver's name, else the command's name, else the code. */
 static void map_input_name(const denon_dev_t *d, const char *code, char *out, size_t sz) {
     out[0] = '\0';
     if (!code || !code[0]) return;
-    const char *cmd_name = lookup_cmd_for_input_code(code);
+    const char *own = NULL;
+    for (int i = 0; i < d->n_names; i++) if (plg_streq(d->names[i].code, code)) own = d->names[i].name;
     if (d->n_inputs > 0) {
         for (int i = 0; i < d->n_inputs; i++) {
-            if (cmd_name && d->inputs[i].command[0] && plg_streq(d->inputs[i].command, cmd_name)) {
-                snprintf(out, sz, "%s", d->inputs[i].name);
-                return;
-            }
-            if (d->inputs[i].command[0]) {
-                const char *c2 = lookup_code(s_inputs, d->inputs[i].command);
-                if (c2 && plg_streq(c2, code)) {
-                    snprintf(out, sz, "%s", d->inputs[i].name);
-                    return;
-                }
-                if (plg_streq(d->inputs[i].command, code)) {
-                    snprintf(out, sz, "%s", d->inputs[i].name);
-                    return;
-                }
-            }
-            if (plg_streq(d->inputs[i].name, code)) {
+            const char *c = input_code_of(d->inputs[i].command);
+            if (plg_streq(c ? c : d->inputs[i].command, code)) {
                 snprintf(out, sz, "%s", d->inputs[i].name);
                 return;
             }
         }
+        for (int pass = own ? 0 : 1; pass < 2; pass++) {
+            for (int i = 0; i < d->n_inputs; i++) {
+                /* an entry that selects another input is not this one, whatever its name */
+                if (input_code_of(d->inputs[i].command)) continue;
+                if (plg_streq(d->inputs[i].name, pass ? code : own)) {
+                    snprintf(out, sz, "%s", d->inputs[i].name);
+                    return;
+                }
+            }
+        }
         return;
     }
-    if (cmd_name) snprintf(out, sz, "%s", cmd_name);
-    else snprintf(out, sz, "%s", code);
+    const char *cmd_name = lookup_cmd_for_input_code(code);
+    snprintf(out, sz, "%s", own ? own : cmd_name ? cmd_name : code);
+}
+
+/* The name to report again, after the receiver's names or the Hub's list changed */
+static void remap_input(denon_dev_t *d) {
+    char name[64];
+    map_input_name(d, d->input_code, name, sizeof(name));
+    if (strcmp(name, d->input_name) == 0) return;
+    snprintf(d->input_name, sizeof(d->input_name), "%s", name);
+    if (d->report_state) mark_dirty();
+}
+
+/* The Hub refuses a whole report entry over text that is not UTF-8 or has control characters */
+static int text_ok(const char *s) {
+    static const unsigned min[4] = {0, 0x80, 0x800, 0x10000};
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        unsigned c = *p++;
+        int more = c < 0x80 ? 0 : c >= 0xc0 && c < 0xe0 ? 1 : c >= 0xe0 && c < 0xf0 ? 2 : c >= 0xf0 && c < 0xf8 ? 3 : -1;
+        if (more < 0) return 0;
+        unsigned cp = more ? c & (0x3fu >> more) : c;
+        for (int i = 0; i < more; i++, p++) {
+            if ((*p & 0xc0) != 0x80) return 0;
+            cp = cp << 6 | (*p & 0x3fu);
+        }
+        if (cp < min[more] || cp < 0x20 || (cp >= 0x7f && cp < 0xa0) || (cp >= 0xd800 && cp < 0xe000) || cp > 0x10ffff) return 0;
+    }
+    return 1;
+}
+
+/* XML text in place: entities undone, the padding spaces around it removed */
+static void xml_text(char *s) {
+    static const char *const ent[][2] = {{"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""},
+                                         {"&apos;", "'"}, {"&#39;", "'"}, {"&#34;", "\""}, {"&#38;", "&"}};
+    char *o = s, *p = s;
+    while (isspace((unsigned char)*p)) p++;
+    while (*p) {
+        size_t len = 1;
+        char c = *p;
+        for (size_t i = 0; c == '&' && i < sizeof(ent) / sizeof(ent[0]); i++) {
+            size_t n = strlen(ent[i][0]);
+            if (strncmp(p, ent[i][0], n) != 0) continue;
+            c = ent[i][1][0];
+            len = n;
+            break;
+        }
+        *o++ = c;
+        p += len;
+    }
+    while (o > s && isspace((unsigned char)o[-1])) o--;
+    *o = '\0';
 }
 
 static int parse_vol_digits(const char *s) {
@@ -370,6 +543,39 @@ static void xml_tag_val(const char *xml, const char *tag, char *out, size_t sz) 
     }
 }
 
+/* <functionrename><list><name>CBL/SAT</name><rename>DVR   </rename></list>...: the receiver's
+ * names of its inputs. The number of names, -1 when the answer has no such list. */
+static int apply_names_xml(denon_dev_t *d, const char *xml) {
+    const char *p = strstr(xml, "<functionrename>");
+    const char *end = p ? strstr(p, "</functionrename>") : NULL;
+    if (!end) return -1;
+    int n = 0;
+    while (n < MAX_NAMES && (p = strstr(p, "<list>")) && p < end) {
+        const char *le = strstr(p, "</list>");
+        char item[384], src[64], name[128];
+        if (!le || le > end) break;
+        size_t len = (size_t)(le - p);
+        if (len < sizeof(item)) {
+            memcpy(item, p, len);
+            item[len] = '\0';
+            xml_tag_raw(item, "name", src, sizeof(src));
+            xml_tag_raw(item, "rename", name, sizeof(name));
+            xml_text(src);
+            xml_text(name);
+            const char *code = code_of_source(src);
+            if (code && name[0] && strlen(name) < sizeof(d->names[0].name) && text_ok(name)) {
+                snprintf(d->names[n].code, sizeof(d->names[0].code), "%s", code);
+                memcpy(d->names[n].name, name, strlen(name) + 1);
+                n++;
+            }
+        }
+        p = le;
+    }
+    d->n_names = n;
+    remap_input(d);
+    return n;
+}
+
 static int apply_http_xml(denon_dev_t *d, const char *xml) {
     int old_av = d->available, old_p = d->power, old_m = d->muted, old_v = d->vol_tenths;
     char old_in[64];
@@ -394,7 +600,8 @@ static int apply_http_xml(denon_dev_t *d, const char *xml) {
 
     xml_tag_val(xml, "InputFuncSelect", val, sizeof(val));
     if (val[0]) {
-        snprintf(d->input_code, sizeof(d->input_code), "%s", val);
+        xml_text(val);
+        snprintf(d->input_code, sizeof(d->input_code), "%s", code_of_text(d, val));
         map_input_name(d, d->input_code, d->input_name, sizeof(d->input_name));
     }
 
@@ -406,6 +613,55 @@ static int apply_http_xml(denon_dev_t *d, const char *xml) {
     return 0;
 }
 
+/* The state from AppCommand.xml: models from 2016 on do not all have the zone status XML. Turned
+ * into that form for apply_http_xml. The answers are in the order asked, and an <error> stands
+ * for one the receiver does not know. */
+static int appcommand_status(const denon_dev_t *d, const char *xml, char *out, size_t sz) {
+    static const char *const tag[] = {"ZonePower", "MasterVolume", "Mute", "InputFuncSelect"};
+    static const char *const sub[] = {NULL, "volume", NULL, "source"};
+    char zone[8], block[256], val[64];
+    size_t o = 0;
+    snprintf(zone, sizeof(zone), "zone%d", d->zone);
+    out[0] = '\0';
+    const char *p = strstr(xml, "<rx>");
+    for (int i = 0; p && i < 4; i++) {
+        const char *c = strstr(p, "<cmd>"), *e = strstr(p, "<error>");
+        if (e && (!c || e < c)) {
+            p = e + 7;
+            continue;
+        }
+        const char *ce = c ? strstr(c, "</cmd>") : NULL;
+        if (!ce) break;
+        char cmd[1024];
+        size_t len = (size_t)(ce - c);
+        p = ce;
+        if (len >= sizeof(cmd)) continue;
+        memcpy(cmd, c, len);
+        cmd[len] = '\0';
+        xml_tag_raw(cmd, zone, block, sizeof(block));
+        if (sub[i]) xml_tag_raw(block, sub[i], val, sizeof(val));
+        else snprintf(val, sizeof(val), "%.63s", block);
+        /* SOURCE: the zone plays what the main zone does */
+        if (!val[0] || strchr(val, '<') || plg_streq(val, "SOURCE")) continue;
+        int n = snprintf(out + o, sz - o, "<%s><value>%s</value></%s>", tag[i], val, tag[i]);
+        if (n < 0 || (size_t)n >= sz - o) return -1;
+        o += (size_t)n;
+    }
+    return o ? 0 : -1;
+}
+
+static int http_appcommand_state(denon_dev_t *d, char *xml, size_t sz) {
+    static const char body[] = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<tx>"
+        "<cmd id=\"1\">GetAllZonePowerStatus</cmd><cmd id=\"1\">GetAllZoneVolume</cmd>"
+        "<cmd id=\"1\">GetAllZoneMuteStatus</cmd><cmd id=\"1\">GetAllZoneSource</cmd></tx>";
+    char st[512];
+    int code = plg_http(d->host, d->http_port, "POST", "/goform/AppCommand.xml",
+                        "Content-Type: text/xml; charset=utf-8\r\n", body, xml, sz, HTTP_TIMEOUT_MS);
+    if (code != 200 || appcommand_status(d, xml, st, sizeof(st)) != 0) return -1;
+    snprintf(xml, sz, "%s", st);
+    return 200;
+}
+
 static int http_poll_state(denon_dev_t *d) {
     char xml[4096];
     const char *path = (d->zone == 2) ? "/goform/formZone2_Zone2XmlStatus.xml" :
@@ -415,6 +671,13 @@ static int http_poll_state(denon_dev_t *d) {
     if (code < 0 && !d->http_port_explicit && d->http_port == DEFAULT_HTTP_PORT) {
         code = plg_http(d->host, LEGACY_HTTP_PORT, "GET", path, "", NULL, xml, sizeof(xml), HTTP_TIMEOUT_MS);
         if (code >= 0) d->http_port = LEGACY_HTTP_PORT;
+    }
+    if (code > 0 && (code != 200 || !strstr(xml, "<InputFuncSelect>"))) {
+        char alt[4096];
+        if (http_appcommand_state(d, alt, sizeof(alt)) == 200) {
+            snprintf(xml, sizeof(xml), "%s", alt);
+            code = 200;
+        }
     }
     uint64_t now = plg_mono_ms();
     if (code != 200) {
@@ -540,6 +803,11 @@ static int build_ascii_command(int zone, int max_vol_tenths, const char *cmd, lo
 
     const char *direct = lookup_code(s_direct_cmds, cmd);
     if (direct) {
+        /* Zone 2 and 3 have their own quick selects and sleep timers */
+        if (zone != 1 && (plg_prefix(direct, "MSQUICK") || plg_prefix(direct, "SLP"))) {
+            snprintf(out, out_sz, "Z%d%s", zone, direct + (direct[0] == 'M' ? 2 : 0));
+            return 0;
+        }
         snprintf(out, out_sz, "%s", direct);
         return 0;
     }
@@ -553,7 +821,7 @@ static int build_ascii_command(int zone, int max_vol_tenths, const char *cmd, lo
 
 static int is_reserved_zone_suffix(const char *s) {
     static const char *const prefs[] = {
-        "QUICK", "SMART", "CS", "CV", "HP", "PS", "SL", "FAV", "STBY", "CH",
+        "QUICK", "SMART", "CS", "CV", "HP", "PS", "SL", "FAV", "STBY", "CH", "HDA",
         "UP", "DOWN", "MU", "ON", "OFF", "SOURCE", NULL
     };
     for (int i = 0; prefs[i]; i++) {
@@ -749,7 +1017,12 @@ static int run_command_on_dev(denon_dev_t *d, const plg_msg_t *m, int *used_wol,
     if (used_wol) *used_wol = 0;
     if (m->is_release) return 0;
 
-    int repeatable = plg_streq(m->command, "VolumeUp") || plg_streq(m->command, "VolumeDown");
+    /* a held key repeats: volume, arrows and the levels, nothing else */
+    const char *direct = lookup_code(s_direct_cmds, m->command);
+    int repeatable = plg_streq(m->command, "VolumeUp") || plg_streq(m->command, "VolumeDown") ||
+                     (direct && (plg_prefix(direct, "MNC") || plg_prefix(direct, "PS")) &&
+                      (strstr(direct, "UP") || strstr(direct, "DOWN") || strcmp(direct, "MNCDN") == 0 ||
+                       strcmp(direct, "MNCLT") == 0 || strcmp(direct, "MNCRT") == 0));
     if (m->is_repeat && !repeatable) return 0;
 
     if (plg_streq(m->command, "WakeOnLan")) {
@@ -930,7 +1203,13 @@ static denon_dev_t *upsert_dev(const char *dev_id, const char *host, int port, i
         d->seen_in_inv = 1;
     }
     int changed = (strcmp(d->host, host) != 0 || d->port != port || d->force_http != force_http);
-    if (strcmp(d->host, host) != 0) d->mac_learned = 0;
+    if (strcmp(d->host, host) != 0) {
+        d->mac_learned = 0;
+        d->n_names = 0; /* another receiver has its own */
+        d->next_names_ms = 0;
+        d->names_fails = 0;
+        d->names_legacy_port = 0;
+    }
     snprintf(d->host, sizeof(d->host), "%s", host);
     d->port = (port > 0 && port <= 65535) ? port : DEFAULT_TELNET_PORT;
     d->http_port = (http_port > 0 && http_port <= 65535) ? http_port : DEFAULT_HTTP_PORT;
@@ -966,7 +1245,10 @@ static void on_inv_device(const char *dev, const char *cfg, const char *inputs) 
                                 (int)cz, force_http, mac, 1);
     if (d && inputs && inputs[0]) {
         parse_inputs_list(inputs, d->inputs, &d->n_inputs, MAX_INPUTS);
+    } else if (d) {
+        d->n_inputs = 0;
     }
+    if (d) remap_input(d);
 }
 
 static void avr_inv_start(avr_inv_t *v) {
@@ -1086,6 +1368,99 @@ static int avr_inv_step(avr_inv_t *v, short revents) {
     }
     v->next = plg_mono_ms() + 5000;
     return 0;
+}
+
+/* ---- the receiver's input names: one request at a time, never waited for ---- */
+typedef struct {
+    int fd, sent, port;
+    char device_id[64], host[128];
+    uint64_t deadline;
+    size_t len;
+    char buf[8192];            /* about 1.5 KB for 14 inputs */
+} names_req_t;
+static names_req_t s_names = { .fd = -1 };
+
+static void names_done(const char *body) {
+    denon_dev_t *d = NULL;
+    for (int i = 0; i < s_ndevs; i++) {
+        if (strcmp(s_devs[i].device_id, s_names.device_id) == 0 && strcmp(s_devs[i].host, s_names.host) == 0) d = &s_devs[i];
+    }
+    if (s_names.fd >= 0) close(s_names.fd);
+    s_names.fd = -1;
+    if (!d) return;
+    uint64_t now = plg_mono_ms();
+    if (body && apply_names_xml(d, body) >= 0) {
+        d->names_fails = 0;
+        d->next_names_ms = now + NAMES_MS;
+        return;
+    }
+    /* no answer on 8080: a model before 2016 has it on 80. One without AppCommand keeps the
+     * command names, and is asked seldom. */
+    if (!s_names.len && !d->http_port_explicit && d->http_port == DEFAULT_HTTP_PORT) {
+        d->names_legacy_port = !d->names_legacy_port;
+        if (d->names_legacy_port) {
+            d->next_names_ms = now;
+            return;
+        }
+    }
+    d->next_names_ms = now + (++d->names_fails > 3 ? NAMES_MS : NAMES_RETRY_MS);
+}
+
+static void names_start(denon_dev_t *d) {
+    struct sockaddr_in sin;
+    memset(&sin, 0, sizeof(sin));
+    memset(&s_names, 0, sizeof(s_names));
+    s_names.fd = -1;
+    s_names.port = d->names_legacy_port ? LEGACY_HTTP_PORT : d->http_port;
+    s_names.deadline = plg_mono_ms() + NAMES_TIMEOUT_MS;
+    snprintf(s_names.device_id, sizeof(s_names.device_id), "%s", d->device_id);
+    snprintf(s_names.host, sizeof(s_names.host), "%s", d->host);
+    sin.sin_family = AF_INET;
+    sin.sin_port = htons((uint16_t)s_names.port);
+    if (plg_resolve_ipv4(d->host, &sin.sin_addr) == 0) s_names.fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (s_names.fd >= 0) {
+        fcntl(s_names.fd, F_SETFL, fcntl(s_names.fd, F_GETFL, 0) | O_NONBLOCK);
+        if (connect(s_names.fd, (struct sockaddr *)&sin, sizeof(sin)) == 0 || errno == EINPROGRESS) return;
+    }
+    names_done(NULL);
+}
+
+static void names_step(short revents) {
+    static const char body[] = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                               "<tx><cmd id=\"1\">GetRenameSource</cmd></tx>";
+    if (plg_mono_ms() >= s_names.deadline) {
+        names_done(NULL);
+        return;
+    }
+    if (!revents) return;
+    if (!s_names.sent) {
+        char req[512];
+        int n = snprintf(req, sizeof(req), "POST /goform/AppCommand.xml HTTP/1.0\r\nHost: %s:%d\r\n"
+                         "User-Agent: Harmony-NG\r\nContent-Type: text/xml; charset=utf-8\r\n"
+                         "Content-Length: %u\r\nConnection: close\r\n\r\n%s",
+                         s_names.host, s_names.port, (unsigned)(sizeof(body) - 1), body);
+        if (n <= 0 || (size_t)n >= sizeof(req) || send(s_names.fd, req, (size_t)n, MSG_NOSIGNAL) != n) {
+            names_done(NULL);
+            return;
+        }
+        s_names.sent = 1;
+        return;
+    }
+    ssize_t n = recv(s_names.fd, s_names.buf + s_names.len, sizeof(s_names.buf) - 1 - s_names.len, 0);
+    if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
+    if (n > 0) s_names.len += (size_t)n;
+    s_names.buf[s_names.len] = '\0';
+    char *xml = strstr(s_names.buf, "\r\n\r\n");
+    /* the list is all that is asked: no need to wait for the receiver to close */
+    if (n > 0 && s_names.len < sizeof(s_names.buf) - 1 && !(xml && strstr(xml, "</functionrename>"))) return;
+    names_done(xml && strncmp(s_names.buf, "HTTP/", 5) == 0 && strncmp(s_names.buf + 8, " 200", 4) == 0 ? xml + 4 : NULL);
+}
+
+static void names_tick(uint64_t now) {
+    for (int i = 0; s_names.fd < 0 && i < s_ndevs; i++) {
+        denon_dev_t *d = &s_devs[i];
+        if (d->report_state && d->available && now >= d->next_names_ms) names_start(d);
+    }
 }
 
 static void maybe_report(void) {
@@ -1371,7 +1746,7 @@ static int run_discover(int wait_ms) {
     return 0;
 }
 
-static int run_probe(const char *host, int port, int zone) {
+static int run_probe(const char *host, int port, int zone, int http_port) {
     int fd = plg_tcp_connect(host, port, 1500);
     if (fd < 0) {
         printf("[-] %s:%d unreachable\n", host, port);
@@ -1407,6 +1782,15 @@ static int run_probe(const char *host, int port, int zone) {
            d.max_vol_tenths / 10, d.max_vol_tenths % 10,
            d.muted == 1 ? "on" : "off",
            d.input_code[0] ? d.input_code : "(none)");
+    const int ports[] = {http_port, LEGACY_HTTP_PORT};
+    for (int i = 0; i < 2; i++) {
+        char xml[4096];
+        if (plg_http(host, ports[i], "POST", "/goform/AppCommand.xml", "Content-Type: text/xml; charset=utf-8\r\n",
+                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<tx><cmd id=\"1\">GetRenameSource</cmd></tx>",
+                     xml, sizeof(xml), 1500) != 200 || apply_names_xml(&d, xml) < 0) continue;
+        for (int k = 0; k < d.n_names; k++) printf("    %s = %s\n", d.names[k].code, d.names[k].name);
+        break;
+    }
     return 0;
 }
 
@@ -1419,7 +1803,8 @@ int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "--probe") == 0) {
         int port = argc >= 4 ? atoi(argv[3]) : DEFAULT_TELNET_PORT;
         int zone = argc >= 5 ? atoi(argv[4]) : 1;
-        return run_probe(argv[2], port > 0 ? port : DEFAULT_TELNET_PORT, zone);
+        int http_port = argc >= 6 ? atoi(argv[5]) : DEFAULT_HTTP_PORT;
+        return run_probe(argv[2], port > 0 ? port : DEFAULT_TELNET_PORT, zone, http_port);
     }
 
     char sock_path[108];
@@ -1432,8 +1817,8 @@ int main(int argc, char **argv) {
     avr_inv_start(&s_inv);
 
     while (plg_running) {
-        struct pollfd pfds[2 + MAX_DEVS];
-        int pmap[2 + MAX_DEVS];
+        struct pollfd pfds[3 + MAX_DEVS];
+        int pmap[3 + MAX_DEVS];
         int nfds = 0;
         pfds[nfds].fd = hub_fd;
         pfds[nfds].events = POLLIN;
@@ -1444,6 +1829,14 @@ int main(int argc, char **argv) {
             pfds[nfds].events = s_inv.sent ? POLLIN : POLLOUT;
             pmap[nfds] = -2;
             nfds++;
+        }
+        int names_slot = -1;
+        if (s_names.fd >= 0) {
+            pfds[nfds].fd = s_names.fd;
+            pfds[nfds].events = s_names.sent ? POLLIN : POLLOUT;
+            pfds[nfds].revents = 0;
+            pmap[nfds] = -3;
+            names_slot = nfds++;
         }
         for (int i = 0; i < s_ndevs; i++) {
             denon_dev_t *d = &s_devs[i];
@@ -1514,10 +1907,13 @@ int main(int argc, char **argv) {
         if (s_inv.fd < 0 && now >= s_inv.next) {
             avr_inv_start(&s_inv);
         }
+        if (names_slot >= 0) names_step(pr > 0 ? pfds[names_slot].revents : 0);
         tick_devices(now);
+        names_tick(now);
         maybe_report();
     }
     if (s_inv.fd >= 0) close(s_inv.fd);
+    if (s_names.fd >= 0) close(s_names.fd);
     for (int i = 0; i < s_ndevs; i++) dev_close(&s_devs[i], 0);
     close(hub_fd);
     unlink(sock_path);
