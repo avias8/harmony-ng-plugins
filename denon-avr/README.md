@@ -21,13 +21,36 @@ Two-way local network control, Wake-on-LAN, and SSDP auto-discovery for **Denon*
 - **Wake-on-LAN:** Auto-learns MAC from ARP (`mac-<host>`) and wakes unreachable receivers on `PowerOn` (or explicit `WakeOnLan`).
 - **Auto-discovery & probing:**
   - `./bin/denon_avr --discover [wait_ms]`
-  - `./bin/denon_avr --probe <ip> [port] [zone]`
-- **Inputs & commands:** Power, volume slider (`0–98` clamped to `MVMAX`), mute/toggle, 20+ inputs (`InputTV`, `InputBluRay`, `InputCable`, `InputGame`, `InputMediaPlayer`, `InputHEOS`, `Input:<CODE>`), sound modes (`SoundMovie`, `SoundPureDirect`, `SoundMode:<CODE>`), Quick/Smart Select, Eco, Dynamic EQ, menu navigation, and `Raw:<CMD>`.
+  - `./bin/denon_avr --probe <ip> [port] [zone] [http_port]` (state, and the receiver's names of its inputs)
+- **HTTP state on models from 2016 on:** where the zone status XML is missing, power, volume, mute and input are read with `POST /goform/AppCommand.xml`.
+
+## Input names
+An input renamed on the receiver (**Inputs → Source Rename**) is reported under that name: with `Media Player` renamed to `Apple`, the state says `"input": "Apple"`. The names are read with `GetRenameSource` (`AppCommand.xml`) and read again every 10 minutes. A receiver that does not answer it keeps the command names (`InputMediaPlayer`).
+
+When the device has an input list on the Hub, the Hub takes only names of that list, so the plugin reports the entry whose command selects the input, else the entry with the receiver's name; no input when there is neither. The plugin cannot rename the Hub's commands or fill the input list: to show `Apple` on a button, enter it in the device's **Inputs** with the command `InputMediaPlayer`.
+
+## Commands
+| Group | Commands |
+|---|---|
+| Power | `PowerOn` `PowerOff` `PowerToggle` `SystemStandby` `MainZoneOn` `MainZoneOff` `WakeOnLan` `Sleep30` `Sleep60` `Sleep90` `Sleep120` `SleepOff` |
+| Volume | `VolumeUp` `VolumeDown` (repeat while held) `Volume` (0–100 %) `MuteOn` `MuteOff` `MuteToggle` |
+| Inputs | `InputTV` `InputBluRay` `InputDVD` `InputGame` `InputMediaPlayer` `InputCable` `InputAux1`–`InputAux7` `InputCD` `InputPhono` `InputTuner` `InputBluetooth` `InputNetwork` (`InputHEOS`) `InputUSB` `Input8K` `InputInternetRadio` `InputMediaServer` `InputSpotify` `InputPandora` `InputHDRadio` `InputSiriusXM` `InputFavorites`, or `Input:<CODE>` |
+| Sound modes | `SoundMovie` `SoundMusic` `SoundGame` `SoundStereo` `SoundDirect` `SoundPureDirect` `SoundAuto` `SoundMultiChStereo` `SoundDolby` `SoundDTS` `SoundAuro3D` `SoundVirtual` `SoundMatrix` `SoundRockArena` `SoundJazzClub` `SoundMonoMovie` `SoundVideoGame` `SoundModeNext` `SoundModePrevious`, or `SoundMode:<CODE>` |
+| Menu | `Menu` (`Setup`) `SetupOff` `DirectionUp` `DirectionDown` `DirectionLeft` `DirectionRight` (repeat while held) `Select` (`Enter`) `Back` (`Return`) `Options` `Info` `ChannelLevel` |
+| Presets | `QuickSelect1`–`QuickSelect5` (Denon) `SmartSelect1`–`SmartSelect4` (Marantz) |
+| Tone and Audyssey | `BassUp` `BassDown` `TrebleUp` `TrebleDown` `ToneControlOn` `ToneControlOff` `SubwooferUp` `SubwooferDown` `DialogLevelUp` `DialogLevelDown` `CinemaEQOn` `CinemaEQOff` `DynamicEQOn` `DynamicEQOff` `DynamicVolumeHeavy` `DynamicVolumeMedium` `DynamicVolumeLight` `DynamicVolumeOff` |
+| Playback (network, USB) | `Play` `Pause` `Stop` `NextTrack` `PreviousTrack` |
+| Tuner | `TunerPresetUp` `TunerPresetDown` `TunerUp` `TunerDown` |
+| Other | `EcoOn` `EcoAuto` `EcoOff` `AllZoneStereoOn` `AllZoneStereoOff` `HDMIOutAuto` `HDMIOut1` `HDMIOut2` `Dimmer` |
+| Anything else | `Raw:<CMD>`, e.g. `Raw:PSDEH LOW` |
+
+With `zone` 2 or 3, power, volume, mute, inputs, quick selects and sleep act on that zone; the rest acts on the main zone. The codes are those of Denon's AVR control protocol (AVR-X2000/E400 and AVR-Xx100 editions). Which of them a model takes depends on the model: it ignores the others, and the plugin still answers ok.
 
 ## Testing
 ```sh
-gcc -Wall -Werror -Wno-stringop-truncation -DDENON_AVR_TEST -I../common test_denon_avr.c -o /tmp/denon_selfcheck
+gcc -Wall -Werror -Wno-unused-function -I../common test_denon_avr.c -o /tmp/denon_selfcheck
 /tmp/denon_selfcheck
-gcc -Wall -Werror -Wno-stringop-truncation -I../common -DHUB_API_PORT=18089 denon_avr.c -o /tmp/denon_avr
+gcc -Wall -Werror -Wno-stringop-truncation -I../common -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DREPORT_MIN_GAP_MS=200 -DREPORT_SETTLE_MS=50 \
+    -DHTTP_POLL_ACTIVE_MS=300 -DHTTP_POLL_IDLE_MS=1000 -DCMD_ONLY_IDLE_MS=400 -DNAMES_MS=500 -DNAMES_RETRY_MS=300 denon_avr.c -o /tmp/denon_avr
 python3 test_fake_denon.py /tmp/denon_avr
 ```

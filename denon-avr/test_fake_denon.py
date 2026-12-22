@@ -2,13 +2,14 @@
 """End-to-end test for denon-avr plugin against fake Denon/Marantz Telnet + HTTP XML servers."""
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from urllib.parse import unquote
 
 HUB_API_PORT = 18089
@@ -30,6 +31,11 @@ class FakeDenon:
         self.clients = []
         self.telnet_cmds = []
         self.http_cmds = []
+        self.renames = {"CBL/SAT": "DVR", "DVD": "DVD", "Blu-ray": "Shield", "GAME": "Spare", "AUX1": "DAB+",
+                        "AUX2": "Sonos", "Media Player": "Apple", "TUNER": "Tuner", "NETWORK": "HEOS Music",
+                        "TV AUDIO": "TV O/P", "Bluetooth": "Bluetooth"}
+        self.stall_names = False
+        self.status_xml = True
         self.lock = threading.Lock()
 
     def broadcast(self, msg):
@@ -114,6 +120,27 @@ class FakeDenon:
                 f"<InputFuncSelect><value>{self.inp}</value></InputFuncSelect></item>")
 
 
+    def appcommand(self, body):
+        """AppCommand.xml as an AVC-X3700H answers it (names padded to 16)"""
+        out = []
+        for cmd in re.findall(r"<cmd id=.1.>(\w+)</cmd>", body):
+            if cmd == "GetRenameSource":
+                out.append("<cmd>\n<functionrename>\n" + "".join(
+                    f"<list>\n<name>{k}</name>\n<rename>{v:<16}</rename>\n</list>\n" for k, v in self.renames.items())
+                    + "</functionrename>\n</cmd>")
+            elif cmd == "GetAllZonePowerStatus":
+                out.append(f"<cmd>\n<zone1>{self.zm}</zone1>\n<zone2>{self.z2}</zone2>\n</cmd>")
+            elif cmd == "GetAllZoneVolume":
+                out.append(f"<cmd>\n<zone1>\n<volume>{int(self.vol[:2]) - 80}.0</volume>\n</zone1>\n</cmd>")
+            elif cmd == "GetAllZoneMuteStatus":
+                out.append(f"<cmd>\n<zone1>{'on' if self.mute == 'MUON' else 'off'}</zone1>\n</cmd>")
+            elif cmd == "GetAllZoneSource":
+                out.append(f"<cmd>\n<zone1>\n<source>{self.inp}</source>\n</zone1>\n</cmd>")
+            else:
+                out.append("<error>2</error>")
+        return '<?xml version="1.0" encoding="utf-8" ?>\n<rx>\n' + "\n".join(out) + "\n</rx>\n"
+
+
 def unused_port():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.bind(("127.0.0.1", 0))
@@ -180,7 +207,7 @@ def start_http(avr):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
-            elif "XmlStatus.xml" in self.path:
+            elif "XmlStatus.xml" in self.path and avr.status_xml:
                 body = avr.xml_status().encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/xml")
@@ -191,7 +218,21 @@ def start_http(avr):
                 self.send_response(404)
                 self.end_headers()
 
-    httpd = HTTPServer(("127.0.0.1", 0), H)
+        def do_POST(self):
+            req = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            assert self.path == "/goform/AppCommand.xml", self.path
+            if avr.stall_names and "GetRenameSource" in req:
+                time.sleep(1.5)
+            body = avr.appcommand(req).encode()
+            try:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except OSError:
+                pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, httpd.server_address[1]
 
@@ -202,6 +243,12 @@ def main():
     t_srv, t_port = start_telnet(avr)
     h_srv, h_port = start_http(avr)
     dead_port = unused_port()
+    # the same receiver model without a list on the Hub, and one from 2016 on over HTTP only
+    avr2, avr3 = FakeDenon(), FakeDenon()
+    t2_srv, t2_port = start_telnet(avr2)
+    h2_srv, h2_port = start_http(avr2)
+    h3_srv, h3_port = start_http(avr3)
+    avr3.status_xml = False
 
     inv_payload = json.dumps({
         "devices": [
@@ -216,6 +263,20 @@ def main():
                     {"name": "Apple TV", "command": "InputMediaPlayer"},
                 ],
                 "commands": [{"name": f"C{i}", "raw": "x" * 200} for i in range(40)],
+            },
+            {
+                "id": "20",
+                "name": "Stephen's Denon",
+                "plugin": "denon-avr",
+                "stateSource": "plugin",
+                "config": {"host": "127.0.0.1", "port": t2_port, "http_port": h2_port, "zone": 1},
+            },
+            {
+                "id": "21",
+                "name": "Denon over HTTP",
+                "plugin": "denon-avr",
+                "stateSource": "plugin",
+                "config": {"host": "127.0.0.1", "http_port": h3_port, "transport": "http"},
             },
             {
                 "id": "97",
@@ -242,6 +303,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([binary, "--probe", "127.0.0.1", str(t_port), "1"],
                            capture_output=True, text=True, check=True)
+        p2 = subprocess.run([binary, "--probe", "127.0.0.1", str(t_port), "1", str(h_port)],
+                            capture_output=True, text=True, check=True)
+        assert "SAT/CBL = DVR" in p2.stdout and "TV = TV O/P" in p2.stdout, p2.stdout
         assert "power=off" in p.stdout and "volume=40.0/80.0" in p.stdout and "input=SAT/CBL" in p.stdout, p.stdout
 
         sock_path = os.path.join(tmp, "denon_avr.sock")
@@ -315,6 +379,34 @@ def main():
                 assert wait_for(lambda: req_id in replies), f"no reply for {req_id}"
                 return replies[req_id]
 
+            # Source Rename names: Telnet push + names over HTTP, and HTTP only without the status XML
+            assert wait_for(lambda: latest_states.get("20", {}).get("input") == "DVR"), latest_states
+            assert wait_for(lambda: latest_states.get("21", {}).get("input") == "DVR"), latest_states
+            assert latest_states["21"]["volume"] < 0.5 and latest_states["21"]["muted"] is False
+            for code, name in (("MPLAY", "Apple"), ("BD", "Shield"), ("GAME", "Spare"), ("AUX1", "DAB+"),
+                               ("AUX2", "Sonos"), ("TV", "TV O/P"), ("NET", "HEOS Music")):
+                avr2.broadcast("SI" + code)
+                avr3.inp = code
+                for dev in ("20", "21"):
+                    assert wait_for(lambda: latest_states[dev].get("input") == name), (code, name, latest_states)
+            # renamed on the receiver later: read again
+            avr2.renames["NETWORK"] = "Radio & more"
+            avr2.renames["NETWORK"] = avr2.renames["NETWORK"].replace("&", "&amp;")
+            assert wait_for(lambda: latest_states["20"].get("input") == "Radio & more"), latest_states
+            # a names request that hangs holds up no command
+            avr2.stall_names = True
+            time.sleep(0.8)
+            start = time.time()
+            assert send_cmd("n1", "20", "VolumeUp", port=t2_port, http_port=h2_port)["ok"] is True
+            assert time.time() - start < 0.5, time.time() - start
+            avr2.stall_names = False
+            assert send_cmd("n2", "21", "MuteToggle", http_port=h3_port, transport="http")["ok"] is True
+            assert "MUON" in avr3.http_cmds
+            assert send_cmd("n3", "20", "InputAux2", port=t2_port, http_port=h2_port)["ok"] is True
+            assert wait_for(lambda: latest_states["20"].get("input") == "Sonos"), latest_states
+            assert send_cmd("n4", "20", "DirectionUp", port=t2_port, http_port=h2_port)["ok"] is True
+            assert wait_for(lambda: "MNCUP" in avr2.telnet_cmds)
+
             # Proportional 0..100 Volume (50% of MVMAX 80 -> MV40, 100% -> MV80)
             assert send_cmd("d0", "5", "Volume", value=50)["ok"] is True
             assert wait_for(lambda: abs(latest_states.get("5", {}).get("volume", 0) - 0.5) < 0.01)
@@ -349,7 +441,7 @@ def main():
             assert send_cmd("w1", "8", "PowerOn", port=dead_port, http_port=dead_port, mac="11:22:33:44:55:66")["ok"] is True
             assert send_cmd("b1", "5", "BogusCmd")["ok"] is False
             time.sleep(0.4)
-            assert reported_ids == {"5"}, f"unexpected devices in state reports: {reported_ids}"
+            assert reported_ids == {"5", "20", "21"}, f"unexpected devices in state reports: {reported_ids}"
 
             tx.close()
             print("[+] ALL denon-avr fake Denon/Marantz E2E tests passed!")
@@ -359,7 +451,9 @@ def main():
             proc.wait(timeout=5)
             hub_sock.close()
     t_srv.close()
-    h_srv.shutdown()
+    t2_srv.close()
+    for srv in (h_srv, h2_srv, h3_srv):
+        srv.shutdown()
     hub_srv.shutdown()
 
 
