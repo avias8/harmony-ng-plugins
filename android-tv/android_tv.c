@@ -1504,6 +1504,14 @@ static int send_channel_digits(const char *host, const char *digits) {
     return 0;
 }
 
+/* Recent apps: Home pressed twice, as on the remote of the TV. KEYCODE_APP_SWITCH was
+ * reported to do nothing on a SHIELD TV Pro. The second press must come within about 300 ms. */
+static int send_recent_apps(const char *host) {
+    if (send_google_tv_key(host, KEYCODE_HOME, DIR_SHORT, 0) != 0) return -1;
+    usleep(100000);
+    return send_google_tv_key(host, KEYCODE_HOME, DIR_SHORT, 0);
+}
+
 /* =========================================================================
  * State persistence
  * ========================================================================= */
@@ -2178,7 +2186,8 @@ int main(int argc, char **argv) {
          * press, on each repeat and on release, and the app was launched 2 or more times */
         int is_conn = strcasecmp(cmd, "Connect") == 0 || strcasecmp(cmd, "Disconnect") == 0;
         int is_wake = strcasecmp(cmd, "PowerOn") == 0 || strcasecmp(cmd, "WakeOnLan") == 0;
-        int once_only = (is_conn || is_wake || strncasecmp(cmd, "text:", 5) == 0 || strncasecmp(cmd, "app:", 4) == 0 ||
+        int is_recent = key_name_eq(cmd, "TaskSwitcher") || key_name_eq(cmd, "RecentApps");
+        int once_only = (is_conn || is_wake || is_recent || strncasecmp(cmd, "text:", 5) == 0 || strncasecmp(cmd, "app:", 4) == 0 ||
                          strncasecmp(cmd, "launch:", 7) == 0 || strncasecmp(cmd, "channel:", 8) == 0 ||
                          strncasecmp(cmd, "http://", 7) == 0 || strncasecmp(cmd, "https://", 8) == 0);
         if (once_only && (strcmp(action, "repeat") == 0 || strcmp(action, "release") == 0)) continue;
@@ -2206,6 +2215,11 @@ int main(int argc, char **argv) {
                 printf("[-] android-tv: %s is off the network and its MAC is not known: set the device's "
                        "MAC Address, or turn the TV on once while the plugin runs\n", host);
             }
+            continue;
+        }
+
+        if (is_recent) {
+            if (send_recent_apps(host) != 0) printf("[-] android-tv: recent apps not sent\n");
             continue;
         }
 
