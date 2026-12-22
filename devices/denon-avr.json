@@ -139,6 +139,116 @@
       "name": "SoundDirect",
       "transport": "http",
       "httpPath": "/goform/formiPhoneAppDirect.xml?MSDIRECT"
+    },
+    {
+      "name": "InputDVD",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?SIDVD"
+    },
+    {
+      "name": "InputAux1",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?SIAUX1"
+    },
+    {
+      "name": "InputAux2",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?SIAUX2"
+    },
+    {
+      "name": "InputCD",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?SICD"
+    },
+    {
+      "name": "InputPhono",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?SIPHONO"
+    },
+    {
+      "name": "SoundGame",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSGAME"
+    },
+    {
+      "name": "SoundPureDirect",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSPURE%20DIRECT"
+    },
+    {
+      "name": "SoundAuto",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSAUTO"
+    },
+    {
+      "name": "SoundMultiChStereo",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSMCH%20STEREO"
+    },
+    {
+      "name": "DirectionUp",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNCUP"
+    },
+    {
+      "name": "DirectionDown",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNCDN"
+    },
+    {
+      "name": "DirectionLeft",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNCLT"
+    },
+    {
+      "name": "DirectionRight",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNCRT"
+    },
+    {
+      "name": "Select",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNENT"
+    },
+    {
+      "name": "Back",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNRTN"
+    },
+    {
+      "name": "Menu",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNMEN%20ON"
+    },
+    {
+      "name": "Options",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNOPT"
+    },
+    {
+      "name": "Info",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MNINF"
+    },
+    {
+      "name": "QuickSelect1",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSQUICK1"
+    },
+    {
+      "name": "QuickSelect2",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSQUICK2"
+    },
+    {
+      "name": "QuickSelect3",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSQUICK3"
+    },
+    {
+      "name": "QuickSelect4",
+      "transport": "http",
+      "httpPath": "/goform/formiPhoneAppDirect.xml?MSQUICK4"
     }
   ]
 }
