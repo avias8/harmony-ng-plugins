@@ -246,6 +246,10 @@ try:
 
     send('Home')
     check('tap Home -> SHORT keycode 3', key(tv.next()) == (3, 3))
+    for a in ('press', 'repeat', 'release'):
+        send('TaskSwitcher', a)
+    check('TaskSwitcher -> Home twice, once per button press',
+          [key(tv.next()) for _ in range(2)] == [(3, 3), (3, 3)] and tv.next(0.8) is None)
     # the session's socket is watched by TCP keepalive after 5 s idle (the kernel default is 2 h)
     ticks = keepalive_ticks()
     check('control session socket: keepalive armed within 5 s', ticks is not None and ticks <= 500)

@@ -144,6 +144,7 @@ All commands accept either standard friendly names, formal Android `TvKeys` / `K
 | `Captions`, `Subtitles` | `CAPTIONS` | `KEYCODE_CAPTIONS` | `175` |
 | `Notifications` | `NOTIFICATION` | `KEYCODE_NOTIFICATION` | `83` |
 | `AppSwitcher` | `APP_SWITCH` | `KEYCODE_APP_SWITCH` | `187` |
+| `TaskSwitcher`, `RecentApps` | - | `KEYCODE_HOME` twice | `3` |
 | `AllApps` | `ALL_APPS` | `KEYCODE_ALL_APPS` | `284` |
 
 ### Power
