@@ -107,6 +107,7 @@ jobs:
           done
 
       - name: Upload plugin archives
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: plugin-archives
