@@ -18,6 +18,7 @@
  *   offline devices so keys never stall behind timeouts, and rate-limits
  *   device_state reports to >= MIN_REPORT_GAP_MS (heartbeat <= HEARTBEAT_MS).
  */
+#define PLG_HTTP_MAX 12288 /* every sound setting of an STR-AN1000 in one reply is about 4 KB */
 #include "wol.h"
 #include <ctype.h>
 
@@ -373,6 +374,13 @@ static const char *lookup_input_uri(const char *cmd) {
     return NULL;
 }
 
+/* The input a command selects: a named one or Input:<uri>. */
+static const char *input_uri_for_cmd(const char *cmd) {
+    const char *uri = lookup_input_uri(cmd);
+    if (!uri && plg_prefix(cmd, "Input:")) uri = cmd + 6;
+    return uri && uri[0] ? uri : NULL;
+}
+
 static const char *lookup_cmd_for_uri(const char *uri) {
     for (const input_map_t *m = s_inputs; m->cmd; m++) {
         if (plg_streq(uri, m->uri)) return m->cmd;
@@ -404,7 +412,7 @@ static void map_input_name(const avr_dev_t *d, const char *uri, char *out, size_
                 return;
             }
             if (d->inputs[i].command[0]) {
-                const char *u2 = lookup_input_uri(d->inputs[i].command);
+                const char *u2 = input_uri_for_cmd(d->inputs[i].command);
                 if (u2 && plg_streq(u2, uri)) {
                     snprintf(out, sz, "%s", d->inputs[i].name);
                     return;
@@ -463,7 +471,7 @@ static int parse_sound_field(const char *resp, char *out, size_t sz) {
 
 /* Read the sound mode. A device that refuses both forms is not asked again until it was off or away. */
 static void query_sound_mode(avr_dev_t *d) {
-    static char resp[12288]; /* every target of an STR-AN1000 is about 5 KB */
+    static char resp[PLG_HTTP_MAX];
     char val[64];
     while (d->sound_query != SOUND_Q_NONE) {
         int rc = rpc(d->host, d->port, "audio", "getSoundSettings", "1.1",
@@ -936,9 +944,8 @@ static int execute_command(const char *host, int port, int zone, int max_vol, co
         return 0;
     }
 
-    const char *input_uri = lookup_input_uri(cmd);
-    if (!input_uri && plg_prefix(cmd, "Input:")) input_uri = cmd + 6;
-    if (input_uri && input_uri[0]) {
+    const char *input_uri = input_uri_for_cmd(cmd);
+    if (input_uri) {
         if (set_input_rpc(host, port, zone, input_uri, resp, sizeof(resp)) != 0) {
             snprintf(err_out, err_sz, "setPlayContent failed");
             return -1;
