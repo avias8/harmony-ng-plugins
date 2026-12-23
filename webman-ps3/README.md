@@ -8,7 +8,7 @@ late.
 
 Status: tried on a real console on a Harmony-NG Hub 4.1.9 (v4-time64) with webMAN MOD 1.47.48s on
 4.93 CEX (Cobra 8.5): Find PS3s, on-screen popups, the *on* state and `PowerOff` with Gran Turismo 6
-running. Only checked against fake webMAN servers (`test_webman_ps3.py`): several consoles and groups,
+running, both from the device and from an activity's power-off steps. Only checked against fake webMAN servers (`test_webman_ps3.py`): several consoles and groups,
 `Restart`, `PowerOffForce`, the pad keys, admin mode and v4 Hubs.
 
 ## Set up
@@ -21,6 +21,13 @@ running. Only checked against fake webMAN servers (`test_webman_ps3.py`): severa
    `name=` to the next `;`.
 4. Optional: set **State source** to *plugin* on the device: every 15 s the plugin checks which
    consoles answer, and the device reads *on* while any does, with "2 of 3 on" as its app.
+
+## Turn them off from an activity
+
+Put `PowerOff` in the activity's **power-off steps**. This matters when the Hub is also paired with a
+PS3 over Bluetooth (the `ps3` plugin): while an activity is on, the Hub reconnects a dropped
+Bluetooth link, and that wakes the console about 30 seconds after you shut it down. Ending the
+activity closes the link on purpose, so the console stays off. Tried both ways on a real PS3.
 
 ## Commands
 
