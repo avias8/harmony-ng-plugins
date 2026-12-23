@@ -6,8 +6,10 @@ them at once, or to a group, a number or one address. No Bluetooth: the PS3 has 
 its Bluetooth menu sequence (PS button, Turn Off System, confirm) is slow and fails when a step is
 late.
 
-Status: tested against fake webMAN servers only (`test_webman_ps3.py`). Not yet tested on a real
-PS3 or on a Hub.
+Status: tried on a real console on a Harmony-NG Hub 4.1.9 (v4-time64) with webMAN MOD 1.47.48s on
+4.93 CEX (Cobra 8.5): Find PS3s, on-screen popups, the *on* state and `PowerOff` with Gran Turismo 6
+running. Only checked against fake webMAN servers (`test_webman_ps3.py`): several consoles and groups,
+`Restart`, `PowerOffForce`, the pad keys, admin mode and v4 Hubs.
 
 ## Set up
 
