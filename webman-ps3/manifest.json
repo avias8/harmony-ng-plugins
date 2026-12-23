@@ -1,0 +1,148 @@
+{
+  "id": "webman-ps3",
+  "name": "PS3 with webMAN MOD (network)",
+  "kind": "device",
+  "version": "0.1.0",
+  "min_harmony_version": "4.0.0",
+  "author": "Harmony-NG Community",
+  "description": "Power off, restart and drive one or many PlayStation 3 consoles running webMAN MOD over the network, all at once or by group, without Bluetooth. Finds the consoles on your network and reports how many are on.",
+  "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/webman-ps3",
+  "entrypoint": "bin/webman_ps3",
+  "files": [
+    "manifest.json",
+    "bin/webman_ps3"
+  ],
+  "pairing": {
+    "supported": true,
+    "type": "listen",
+    "requires_host": false,
+    "timeout_s": 15,
+    "title": "Find PS3s",
+    "button_label": "Find PS3s",
+    "description": "The Hub looks for PS3s running webMAN MOD on its network and fills in their addresses.",
+    "host_label": "Network to search (optional, e.g. 192.168.1.0)",
+    "instructions": "Turn the consoles on (webMAN MOD loaded), then press Find PS3s. Group them afterwards if you like: left=192.168.1.31, 192.168.1.32; right=192.168.1.33"
+  },
+  "device_definition": {
+    "device_type": "webmanps3",
+    "display_name": "PS3 (webMAN MOD)",
+    "config_fields": [
+      {
+        "key": "hosts",
+        "label": "PS3 addresses (comma separated; groups: name=ip, ip; name2=ip)",
+        "type": "string",
+        "placeholder": "192.168.1.31, 192.168.1.32"
+      },
+      {
+        "key": "port",
+        "label": "webMAN port",
+        "type": "number",
+        "default": 80
+      },
+      {
+        "key": "password",
+        "label": "webMAN admin password (only if admin mode is on)",
+        "type": "password",
+        "placeholder": ""
+      }
+    ],
+    "default_commands": [
+      {
+        "name": "PowerOff",
+        "keyCode": "PLUGIN:webman-ps3:PowerOff"
+      },
+      {
+        "name": "PowerOffForce",
+        "keyCode": "PLUGIN:webman-ps3:PowerOffForce"
+      },
+      {
+        "name": "Restart",
+        "keyCode": "PLUGIN:webman-ps3:Restart"
+      },
+      {
+        "name": "ExitToXMB",
+        "keyCode": "PLUGIN:webman-ps3:ExitToXMB"
+      },
+      {
+        "name": "Info",
+        "keyCode": "PLUGIN:webman-ps3:Info"
+      },
+      {
+        "name": "Beep",
+        "keyCode": "PLUGIN:webman-ps3:Beep"
+      },
+      {
+        "name": "PS",
+        "keyCode": "PLUGIN:webman-ps3:PS"
+      },
+      {
+        "name": "DirectionUp",
+        "keyCode": "PLUGIN:webman-ps3:Up"
+      },
+      {
+        "name": "DirectionDown",
+        "keyCode": "PLUGIN:webman-ps3:Down"
+      },
+      {
+        "name": "DirectionLeft",
+        "keyCode": "PLUGIN:webman-ps3:Left"
+      },
+      {
+        "name": "DirectionRight",
+        "keyCode": "PLUGIN:webman-ps3:Right"
+      },
+      {
+        "name": "Select",
+        "keyCode": "PLUGIN:webman-ps3:Select"
+      },
+      {
+        "name": "Back",
+        "keyCode": "PLUGIN:webman-ps3:Back"
+      },
+      {
+        "name": "Cross",
+        "keyCode": "PLUGIN:webman-ps3:Cross"
+      },
+      {
+        "name": "Circle",
+        "keyCode": "PLUGIN:webman-ps3:Circle"
+      },
+      {
+        "name": "Square",
+        "keyCode": "PLUGIN:webman-ps3:Square"
+      },
+      {
+        "name": "Triangle",
+        "keyCode": "PLUGIN:webman-ps3:Triangle"
+      },
+      {
+        "name": "Start",
+        "keyCode": "PLUGIN:webman-ps3:Start"
+      },
+      {
+        "name": "SelectButton",
+        "keyCode": "PLUGIN:webman-ps3:SelectButton"
+      },
+      {
+        "name": "L1",
+        "keyCode": "PLUGIN:webman-ps3:L1"
+      },
+      {
+        "name": "R1",
+        "keyCode": "PLUGIN:webman-ps3:R1"
+      },
+      {
+        "name": "L2",
+        "keyCode": "PLUGIN:webman-ps3:L2"
+      },
+      {
+        "name": "R2",
+        "keyCode": "PLUGIN:webman-ps3:R2"
+      },
+      {
+        "name": "Eject",
+        "keyCode": "PLUGIN:webman-ps3:Eject"
+      }
+    ]
+  }
+}
