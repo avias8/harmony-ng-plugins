@@ -424,6 +424,12 @@ PLG_FN int plg_send_all(int fd, const void *buf, size_t len) {
 /* Plain HTTP/1.1 request, Connection: close. headers: "" or lines each ending in "\r\n".
  * The body of the answer goes to resp (NUL-terminated, cut at resp_sz). Returns the status
  * code, -1 when there was no answer. */
+/* The longest reply plg_http() reads, headers included. A plugin whose device answers with more
+ * defines it before including this file. */
+#ifndef PLG_HTTP_MAX
+#define PLG_HTTP_MAX 4096
+#endif
+
 PLG_FN int plg_http(const char *host, int port, const char *method, const char *path, const char *headers,
                     const char *body, char *resp, size_t resp_sz, int timeout_ms) {
     if (resp && resp_sz) resp[0] = '\0';
@@ -439,7 +445,7 @@ PLG_FN int plg_http(const char *host, int port, const char *method, const char *
         close(fd);
         return -1;
     }
-    char buf[4096];
+    char buf[PLG_HTTP_MAX];
     size_t got = 0;
     for (;;) {
         ssize_t r = recv(fd, buf + got, sizeof(buf) - 1 - got, 0);

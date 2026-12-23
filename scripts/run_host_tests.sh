@@ -87,6 +87,7 @@ gcc -Wall -Werror -Wno-unused-function -Wno-format-truncation -I"$BEARSSL_DIR/in
 
 build_tv apple-tv apple_tv.c test_fake_apple_tv.py -Wno-format-truncation
 build_tv sony-bravia sony_bravia.c test_fake_bravia.py -DBRAVIA_PORT=18080
+build_tv sony-audio sony_audio.c test_fake_sony_audio.py -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DPOLL_ACTIVE_MS=300 -DPOLL_IDLE_MS=300 -DSOUND_POLL_MS=300 -DMIN_REPORT_GAP_MS=250 -DOFFLINE_RETRY_MS=1500
 build_tv webman-ps3 webman_ps3.c test_webman_ps3.py -DWEBMAN_STATE_MS=1500
 build_tv insignia-fire-tv insignia_fire_tv.c test_fire_tv.py -DTV_PORT=18080 -DDIAL_PORT=18009
 build_tv samsung-tv samsung_tv.c test_fake_samsung.py -DIDLE_PING_MS=1500
