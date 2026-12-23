@@ -27,6 +27,7 @@ does not change a preview download.
 | **Samsung Smart TV (Tizen)** | `samsung-tv` | Samsung TVs from 2016: every key with holds, apps, text, power state, Wake-on-LAN. Allow-on-TV pairing. | `samsungtv` |
 | **LG webOS TV** | `lg-webos` | LG TVs from 2014: buttons, volume, inputs, apps, text, power, Wake-on-LAN. Accept-on-TV pairing. | `lgwebos` |
 | **Sony Bravia TV** | `sony-bravia` | Sony Bravia TVs from 2013 over IP control with a pre-shared key: IRCC keys, power, inputs, volume. | `sonybravia` |
+| **[Sony Audio receiver](sony-audio/)** | `sony-audio` | Sony receivers, soundbars and speakers over the Audio Control API (STR-AN1000 and others): power, volume, inputs, sound fields. Reports the volume number and sound mode for the remote. | `sonyaudio` |
 | **Wake-on-LAN** | `wol` | Wake PCs, NAS, TVs and consoles: a Wake-on-LAN device, or `PLUGIN:wol:<MAC>` on any device. Find MAC from the IP. | `wol` |
 | **[PS3 Blu-ray remote](ps3-bd-remote/)** | `ps3-bd-remote` | Use a Sony PS3 Blu-ray remote as a Hub input over Bluetooth. Data only (`manifest.json`), every Hub platform. | remote |
 | **[PlayStation 3 (BD remote)](ps3/)** | `ps3` | Control a PlayStation 3 over Bluetooth: the Hub pairs as Sony's BD Remote Control. With `ps3-bd-remote`, a BD remote drives the PS3 key for key. Data only, every Hub platform. | `ps3` |
@@ -67,6 +68,7 @@ See [`devices/README.md`](devices/README.md) for template schema specifications,
 ├── switch2-wake/                # Switch 2 Bluetooth LE Wake plugin source, manifest & self-check
 ├── insignia-fire-tv/            # Fire TV network remote and fake TV test
 ├── android-tv/                  # Android TV network controller source, manifest & tests
+├── sony-audio/                  # Sony receivers and soundbars, with a test against a fake receiver
 ├── samsung-tv/ lg-webos/ sony-bravia/  # TV plugins, each with a test against a fake TV
 ├── apple-tv/                    # Apple TV Companion Link plugin source, manifest & tests
 ├── ps3-bd-remote/               # PS3 Blu-ray remote: a data-only remote plugin (manifest only)
