@@ -49,7 +49,7 @@ class FakeSonyAvr:
                                   for v in values],
                     "currentValue": current, "isAvailable": True, "target": name, "type": "enumTarget"}
         fields = ["2chStereo", "direct", "AFD", "multiStereo", "sonyMode", "dolbyMode", "dtsMode", "audioEnhancer"]
-        every = [entry("360SSM", "on", ["on", "off"]), entry("calibrationType", "engineer", ["fullFlat", "engineer"] * 6),
+        every = [entry("360SSM", "on", ["on", "off"]), entry("calibrationType", "engineer", ["fullFlat", "engineer"] * 20),
                  entry("soundField", self.sound_field, fields), entry("dimmer", "bright", ["bright", "dark", "off"])]
         return [e for e in every if target in ("", e["target"])]
 
@@ -169,6 +169,7 @@ def main():
                 "inputs": [
                     {"name": "Game [PS5]", "command": "InputGame"},
                     {"name": "MEDIA BOX", "command": "InputMediaBox"},
+                    {"name": "Projector", "command": "Input:extInput:hdmi?port=9"},
                 ],
                 "commands": [{"name": f"C{i}", "raw": "x" * 200} for i in range(40)],
             },
@@ -344,7 +345,8 @@ def main():
             avr.sound_field = "aSoundModeNameThatIsTooLong"  # over 23 bytes: left out
             assert shows(soundMode=None), latest_states["4"]
             avr.sound_field = "AFD"
-            avr.sound_targets = ("",)  # only the list of every target
+            avr.sound_targets = ("",)  # only the list of every target, here over 4 KB before the sound field
+            assert json.dumps(avr.sound_settings("")).index('"AFD", "isAvailable"') > 4096
             assert shows(soundMode="A.F.D."), latest_states["4"]
             assert avr.sound_reads()[-1] == ""
             avr.sound_targets = ()  # neither: the mode goes, and it is not asked again
@@ -359,7 +361,11 @@ def main():
             avr.power = "active"
             assert shows(power="on", soundMode="A.F.D."), latest_states["4"]
 
-            # 8. Unknown command refused
+            # 8. An input set up with its own address is reported by its name
+            assert send_cmd("i_u", "4", "Input:extInput:hdmi?port=9", port)["ok"] is True
+            assert shows(input="Projector"), latest_states["4"]
+
+            # 9. Unknown command refused
             assert send_cmd("r_bad", "4", "NoSuchCmd", port)["ok"] is False
 
             tx.close()
