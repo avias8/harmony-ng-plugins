@@ -177,6 +177,9 @@ try:
     s = p.status(8)
     check('Find PS3s -> the three webMAN consoles', s and s['ok'] and s['stage'] == 'done' and
           s['config']['hosts'] == '127.0.0.2, 127.0.0.3, 127.0.0.4')
+    check('Find PS3s -> a pick list of the same consoles',
+          s and [i['id'] for i in s.get('items', [])] == ['127.0.0.2', '127.0.0.3', '127.0.0.4']
+          and all(i['label'] and i['detail'] for i in s['items']))
     drain()
 finally:
     rc = p.stop()

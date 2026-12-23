@@ -2,7 +2,7 @@
   "id": "webman-ps3",
   "name": "PS3 with webMAN MOD (network)",
   "kind": "device",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "min_harmony_version": "4.0.0",
   "author": "Harmony-NG Community",
   "description": "Power off, restart and drive one or many PlayStation 3 consoles running webMAN MOD over the network, all at once or by group, without Bluetooth. Finds the consoles on your network and reports how many are on.",
@@ -19,7 +19,7 @@
     "timeout_s": 15,
     "title": "Find PS3s",
     "button_label": "Find PS3s",
-    "description": "The Hub looks for PS3s running webMAN MOD on its network and fills in their addresses.",
+    "description": "The Hub looks for PS3s running webMAN MOD on its network; you choose which ones this device controls.",
     "host_label": "Network to search (optional, e.g. 192.168.1.0)",
     "instructions": "Turn the consoles on (webMAN MOD loaded), then press Find PS3s. Group them afterwards if you like: left=192.168.1.31, 192.168.1.32; right=192.168.1.33"
   },
@@ -31,7 +31,11 @@
         "key": "hosts",
         "label": "PS3 addresses (comma separated; groups: name=ip, ip; name2=ip)",
         "type": "string",
-        "placeholder": "192.168.1.31, 192.168.1.32"
+        "placeholder": "192.168.1.31, 192.168.1.32",
+        "picker": {
+          "source": "pairing",
+          "button": "Find PS3s"
+        }
       },
       {
         "key": "port",

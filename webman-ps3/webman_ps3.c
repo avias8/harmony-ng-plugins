@@ -36,6 +36,7 @@
 #define MAX_PS3 16
 #define MAX_DEVS 8
 #define MAX_JOBS 256
+#define MAX_PICK 32   /* what a Hub passes on in a pick list */
 
 /* ---- Consoles and groups ---------------------------------------------------------------- */
 
@@ -438,6 +439,21 @@ static int own_net(struct in_addr *base) {
     return rc;
 }
 
+/* The result of a search. "items" is the list a pick-list client offers, to add to or remove
+ * from the saved consoles; "config" fills the field whole for a client without one. The Hub reads
+ * at most 4096 bytes of a status. */
+static void found_status(const char *msg, const char *hosts, const char *items) {
+    char esc[512];
+    static char text[4096];
+    mkdir("/tmp/plugins", 0755);
+    plg_json_escape(msg, esc, sizeof(esc));
+    snprintf(text, sizeof(text),
+             "{\"ok\": true, \"action\": \"start_pair\", \"stage\": \"done\", \"message\": \"%s\", "
+             "\"config\": {\"hosts\": \"%s\"}, \"items\": [%s]}\n",
+             esc, hosts, items);
+    plg_write_file("/tmp/plugins/" ID ".status", text, 0644);
+}
+
 static void find_ps3s(const char *hint, int port) {
     struct in_addr base;
     if (hint[0]) {
@@ -462,14 +478,21 @@ static void find_ps3s(const char *hint, int port) {
     inet_ntop(AF_INET, &base, net, sizeof(net));
     printf("[*] " ID ": looking for webMAN on %s/24 port %d\n", net, port);
     run_jobs(n, paths, 2500);
-    char hosts[400] = "", cfg[480], msg[480];
+    char hosts[400] = "", msg[480];
+    static char items[3000];
+    size_t il = 0;
     int found = 0;
+    items[0] = '\0';
     for (int i = 0; i < n; i++) {
         if (!s_jobs[i].webman) continue;
         char ip[16];
         inet_ntop(AF_INET, &s_jobs[i].addr, ip, sizeof(ip));
         size_t l = strlen(hosts);
         snprintf(hosts + l, sizeof(hosts) - l, "%s%s", found ? ", " : "", ip);
+        if (found < MAX_PICK)
+            il += (size_t)snprintf(items + il, sizeof(items) - il,
+                                   "%s{\"id\": \"%s\", \"label\": \"PlayStation 3\", \"detail\": \"%s\"}",
+                                   found ? ", " : "", ip, ip);
         found++;
     }
     if (!found) {
@@ -478,9 +501,8 @@ static void find_ps3s(const char *hint, int port) {
         printf("[-] " ID ": %s\n", msg);
         return;
     }
-    snprintf(cfg, sizeof(cfg), "\"hosts\": \"%s\"", hosts);
     snprintf(msg, sizeof(msg), "Found %d PS3%s: %s", found, found == 1 ? "" : "s", hosts);
-    plg_status(ID, 1, "start_pair", "done", msg, cfg);
+    found_status(msg, hosts, items);
     printf("[+] " ID ": %s\n", msg);
 }
 

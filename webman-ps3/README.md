@@ -16,7 +16,9 @@ running, both from the device and from an activity's power-off steps. Only check
 1. On each PS3: load webMAN MOD (its web server answers on port 80: open `http://<PS3 IP>/` in a
    browser to check). Give the consoles fixed addresses in your router.
 2. Install the plugin, add a device **PS3 (webMAN MOD)**, and press **Find PS3s** with the consoles
-   on: the Hub scans its own /24 network for webMAN and fills **PS3 addresses**. Or type them.
+   on: the Hub scans its own /24 network for webMAN. Where the screen shows a list, tick the consoles
+   this device controls and save; a saved console that did not answer stays ticked. Where it does
+   not, **PS3 addresses** is filled with every console found. You can always type addresses.
 3. Optional groups: `left=192.168.1.31, 192.168.1.32; right=192.168.1.33`. A group runs from
    `name=` to the next `;`.
 4. Optional: set **State source** to *plugin* on the device: every 15 s the plugin checks which
