@@ -419,10 +419,30 @@ static void report_states(int fd) {
 
 /* ---- Find PS3s ------------------------------------------------------------------------- */
 
-/* The Hub's own IPv4 network (first interface that is up, not loopback) as a /24 base */
+/* The interface of the default route ("" when there is none): the LAN, on a Hub that also has a
+ * USB network to a computer */
+static void route_iface(const char *routes, char *out, size_t out_sz) {
+    out[0] = '\0';
+    FILE *f = fopen(routes, "r");
+    if (!f) return;
+    char line[256], name[IFNAMSIZ];
+    unsigned long dest;
+    while (fgets(line, sizeof(line), f)) {
+        if (sscanf(line, "%15s %lx", name, &dest) == 2 && dest == 0) {
+            snprintf(out, out_sz, "%s", name);
+            break;
+        }
+    }
+    fclose(f);
+}
+
+/* The Hub's own IPv4 network as a /24 base: the default route's interface, else the first one
+ * that is not loopback */
 static int own_net(struct in_addr *base) {
     int s = socket(AF_INET, SOCK_DGRAM, 0);
     if (s < 0) return -1;
+    char lan[IFNAMSIZ];
+    route_iface("/proc/net/route", lan, sizeof(lan));
     char buf[1024];
     struct ifconf ifc = { .ifc_len = sizeof(buf), .ifc_buf = buf };
     int rc = -1;
@@ -430,9 +450,11 @@ static int own_net(struct in_addr *base) {
         for (struct ifreq *r = ifc.ifc_req; (char *)r < buf + ifc.ifc_len; r++) {
             struct in_addr a = ((struct sockaddr_in *)&r->ifr_addr)->sin_addr;
             if ((ntohl(a.s_addr) >> 24) == 127) continue;
+            int is_lan = strncmp(r->ifr_name, lan, IFNAMSIZ) == 0;
+            if (rc == 0 && !is_lan) continue;
             base->s_addr = htonl(ntohl(a.s_addr) & 0xFFFFFF00u);
             rc = 0;
-            break;
+            if (is_lan) break;
         }
     }
     close(s);
