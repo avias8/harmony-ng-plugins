@@ -38,6 +38,9 @@
 #ifndef HEARTBEAT_MS
 #define HEARTBEAT_MS 25000
 #endif
+#ifndef SOUND_POLL_MS
+#define SOUND_POLL_MS 6000    /* sound field read while on (also right after a command) */
+#endif
 #ifndef MIN_REPORT_GAP_MS
 #define MIN_REPORT_GAP_MS 1100
 #endif
@@ -116,6 +119,27 @@ static const sf_map_t s_soundfields[] = {
     {NULL, NULL}
 };
 
+/* Sound field value -> the short name shown on the remote (soundMode holds 23 bytes, the
+ * receiver's own titles are longer, e.g. "Auto Format Decoding for Movie"). */
+static const sf_map_t s_soundmodes[] = {
+    {"2chStereo",     "2ch Stereo"},
+    {"direct",        "Direct"},
+    {"AFD",           "A.F.D."},
+    {"multiStereo",   "Multi Stereo"},
+    {"sonyMode",      "A.F.D. Movie"},
+    {"dolbyMode",     "Dolby"},
+    {"dtsMode",       "DTS:X"},
+    {"audioEnhancer", "Audio Enhancer"},
+    {"music",         "Music"},
+    {"sports",        "Sports"},
+    {"game",          "Game"},
+    {"night",         "Night"},
+    {"clearAudio",    "ClearAudio+"},
+    {NULL, NULL}
+};
+
+enum { SOUND_Q_ONE = 0, SOUND_Q_ALL, SOUND_Q_NONE }; /* target "soundField", every target, neither */
+
 typedef struct {
     char name[64];
     char command[64];
@@ -144,6 +168,9 @@ typedef struct {
     int volume;
     int max_volume;
     int muted;
+    char sound_mode[24]; /* device_state soundMode (at most 23 bytes), "" = not known */
+    int sound_query;     /* SOUND_Q_*: the getSoundSettings form this device answers */
+    uint64_t next_sound_ms;
 } avr_dev_t;
 
 /* Non-blocking streaming /api/inventory parser (no total response size cap). */
@@ -408,6 +435,62 @@ static const char *find_obj_end(const char *start) {
     return NULL;
 }
 
+/* The currentValue of the soundField target in a getSoundSettings reply. The reply may list every
+ * target, so the value is taken from the soundField object only. */
+static int parse_sound_field(const char *resp, char *out, size_t sz) {
+    out[0] = '\0';
+    const char *p = strstr(resp, "\"result\"");
+    if (!p) return -1;
+    while ((p = strchr(p, '{')) != NULL) {
+        const char *end = find_obj_end(p);
+        if (!end) return -1; /* cut off */
+        static char obj[4096];
+        size_t n = (size_t)(end - p) + 1;
+        if (n < sizeof(obj)) {
+            char target[32];
+            memcpy(obj, p, n);
+            obj[n] = '\0';
+            plg_json_str(obj, "target", target, sizeof(target));
+            if (plg_streq(target, "soundField")) {
+                plg_json_str(obj, "currentValue", out, sz);
+                return out[0] ? 0 : -1;
+            }
+        }
+        p = end + 1;
+    }
+    return -1;
+}
+
+/* Read the sound mode. A device that refuses both forms is not asked again until it was off or away. */
+static void query_sound_mode(avr_dev_t *d) {
+    static char resp[12288]; /* every target of an STR-AN1000 is about 5 KB */
+    char val[64];
+    while (d->sound_query != SOUND_Q_NONE) {
+        int rc = rpc(d->host, d->port, "audio", "getSoundSettings", "1.1",
+                     d->sound_query == SOUND_Q_ONE ? "{\"target\":\"soundField\"}" : "{\"target\":\"\"}",
+                     resp, sizeof(resp));
+        if (rc == -2) return; /* no answer: keep the last one, the next poll decides */
+        if (rc == 0 && parse_sound_field(resp, val, sizeof(val)) == 0) {
+            const char *name = val;
+            for (int i = 0; s_soundmodes[i].cmd; i++) {
+                if (strcmp(s_soundmodes[i].cmd, val) == 0) { name = s_soundmodes[i].value; break; }
+            }
+            char mode[sizeof(d->sound_mode)] = "";
+            if (strlen(name) < sizeof(mode)) memcpy(mode, name, strlen(name) + 1);
+            if (strcmp(mode, d->sound_mode) != 0) {
+                memcpy(d->sound_mode, mode, sizeof(mode));
+                s_report_dirty = 1;
+            }
+            return;
+        }
+        d->sound_query++;
+    }
+    if (d->sound_mode[0]) {
+        d->sound_mode[0] = '\0';
+        s_report_dirty = 1;
+    }
+}
+
 /* Parse [{"name":"Game [PS5]","command":"InputGame"}, ...] respecting quoted ']' and '}'. */
 static void parse_inputs_list(const char *inputs_json, dev_input_t *out, int *n_out, int max_in) {
     *n_out = 0;
@@ -645,7 +728,10 @@ static void poll_one_due_device(uint64_t now) {
                                  &vol, &mvol, &muted, uri, sizeof(uri), NULL) == 0) ? 1 : 0;
     now = plg_mono_ms();
     if (avail) {
-        if (!best->available) best->mac_learned = 0;
+        if (!best->available) {
+            best->mac_learned = 0;
+            best->sound_query = SOUND_Q_ONE;
+        }
         if (!best->mac_learned) {
             wol_learn(plg_data_dir(ID), best->host);
             best->mac_learned = 1;
@@ -674,6 +760,21 @@ static void poll_one_due_device(uint64_t now) {
     best->volume = vol;
     best->max_volume = mvol > 0 ? mvol : 74;
     best->muted = muted;
+
+    /* The sound field belongs to the main zone. */
+    if (avail && strcmp(pwr, "on") == 0 && best->zone == 1) {
+        if (now >= best->next_sound_ms) {
+            query_sound_mode(best);
+            best->next_sound_ms = plg_mono_ms() + SOUND_POLL_MS;
+        }
+    } else {
+        best->next_sound_ms = 0;
+        best->sound_query = SOUND_Q_ONE;
+        if (best->sound_mode[0]) {
+            best->sound_mode[0] = '\0';
+            s_report_dirty = 1;
+        }
+    }
 }
 
 static void maybe_send_report(uint64_t now) {
@@ -687,7 +788,7 @@ static void maybe_send_report(uint64_t now) {
     size_t pos = 0;
     states[pos++] = '[';
     int count = 0;
-    for (int i = 0; i < s_n_devs && pos + 256 < sizeof(states); i++) {
+    for (int i = 0; i < s_n_devs && pos + 512 < sizeof(states); i++) {
         const avr_dev_t *d = &s_devs[i];
         if (!d->report_state || !d->has_state) continue;
         char esc_id[128], esc_in[128];
@@ -708,8 +809,13 @@ static void maybe_send_report(uint64_t now) {
             double norm = (double)d->volume / (double)d->max_volume;
             if (norm > 1.0) norm = 1.0;
             pos += (size_t)snprintf(states + pos, sizeof(states) - pos,
-                                    ",\"volume\":%.3f,\"muted\":%s",
-                                    norm, d->muted ? "true" : "false");
+                                    ",\"volume\":%.3f,\"volumeText\":\"%d\",\"muted\":%s",
+                                    norm, d->volume, d->muted ? "true" : "false");
+        }
+        if (d->available && d->sound_mode[0]) {
+            char esc_sm[64];
+            plg_json_escape(d->sound_mode, esc_sm, sizeof(esc_sm));
+            pos += (size_t)snprintf(states + pos, sizeof(states) - pos, ",\"soundMode\":\"%s\"", esc_sm);
         }
         states[pos++] = '}';
     }
@@ -1035,6 +1141,7 @@ static void handle_dgram(const char *buf) {
     if (rc == 0 && !used_wol && !m.is_repeat && !m.is_release && d && d->report_state) {
         /* Poll this device next tick and send once MIN_REPORT_GAP_MS permits. */
         d->next_poll_ms = 0;
+        d->next_sound_ms = 0;
     }
 }
 

@@ -61,6 +61,7 @@ In the receiver's settings (or Sony Music Center / Home Entertainment Connect ap
 - **Commands:** `PowerOn`, `PowerOff`, `PowerToggle`, `WakeOnLan`, `VolumeUp`, `VolumeDown`, `VolumeMute`/`Mute`, `MuteOn`, `MuteOff`, `Volume` (0–100% slider scaled onto the device's `maxVolume`, e.g. `0–74` on `STR-AN1000`), discrete inputs (`InputGAME`, `InputMEDIABOX`, `InputBDDVD`, `InputSATCATV`, `InputVIDEO`, `InputVIDEO1`, `InputVIDEO2`, `InputAUX`, `InputSACDCD`, `InputBT`, `InputTV`, `InputHDMI1..6`, `InputSource`, `InputOptical`, `InputCoax`, `InputAirPlay`, `InputCast`, `InputSpotify`, `InputUSB`, `InputPHONO`, `InputFM`, `InputAM`, `InputLINE`, or `Input:<uri>`), and sound fields (`Sound2chStereo`, `SoundDirect`, `SoundAFD`, `SoundMultiStereo`, `SoundMovie`, `SoundDolby`, `SoundDTSX`, `SoundAudioEnhancer`, `SoundMusic`, `SoundSports`, `SoundGame`, `SoundNight`, `SoundClearAudio`, or `SoundField:<value>`).
 - **API `v1.0` fallback:** Automatically retries `setPowerStatus` (`true`/`false`), `getPowerStatus`, `setAudioVolume`, `setAudioMute` (`true`/`false`), `setPlayContent`, and `setSoundSettings` at `v1.0` (and empty `output` on Zone 1) when an older device rejects `v1.1`/`v1.2`.
 - **Two-way `device_state` reporting:** Streams loopback `GET http://127.0.0.1:8089/api/inventory` (`HTTP/1.0`, no total response size cap, string-aware `inputs` parsing) and reports **only** devices with `"stateSource": "plugin"` (never ad-hoc command-only devices). Maps Sony URIs to configured friendly input names, polls at most one due device per tick with exponential offline backoff (`15 s` → `30 s` → `60 s`) so unreachable receivers never stall commands, strictly obeys the Hub's ≥1.1 s report rate limit, and sends a 25 s heartbeat.
+- **Volume number and sound mode:** Reports the receiver's own volume number (`volumeText`, e.g. `22`) and, for the main zone, its sound field (`soundMode`, e.g. `A.F.D.`, `Multi Stereo`, `2ch Stereo`), read every 6 s while the receiver is on and right after a command. A Hub that knows these fields shows them on the remote; an older one ignores them. The incoming signal format is not reported: the `STR-AN1000` did not include it in the reply we captured.
 - **Volume scaling:** Maps the `0–100%` `Volume` slider linearly onto the receiver's reported `maxVolume` (`0–74` on `STR-AN1000`, `0–50`/`0–100` on soundbars/speakers).
 - **Command replies:** Echoes request `id` back to `HARMONY_HUB_SOCKET` (`plugin_reply`).
 - **Multi-zone:** Configure `zone` (`1` = Main Zone, `2`, `3`; `InputSource` lets Zone 2/3 follow Main Zone).
@@ -76,7 +77,7 @@ To upgrade an existing IR receiver (keeping IR-only menu/navigation keys intact)
 ## Testing
 ```sh
 gcc -Wall -Werror -Wno-stringop-truncation -I../common \
-    -DHUB_API_PORT=18089 -DINV_REFRESH_MS=400 -DPOLL_ACTIVE_MS=300 -DPOLL_IDLE_MS=300 -DMIN_REPORT_GAP_MS=100 \
+    -DHUB_API_PORT=18089 -DINV_REFRESH_MS=400 -DPOLL_ACTIVE_MS=300 -DPOLL_IDLE_MS=300 -DSOUND_POLL_MS=300 -DMIN_REPORT_GAP_MS=250 \
     sony_audio.c -o /tmp/sony_audio
 python3 test_fake_sony_audio.py /tmp/sony_audio
 ```

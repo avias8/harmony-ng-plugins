@@ -9,6 +9,7 @@ Verifies:
   5. Offline device backoff does not block reachable device polling.
   6. Legacy v1.0 AVR fallback (error 14 -> boolean status/mute, InputVIDEO1/InputHDMI5).
   7. Wake-on-LAN fallback and explicit WakeOnLan command.
+  8. volumeText and soundMode: both getSoundSettings forms, a receiver that has neither, power off.
 """
 import json
 import os
@@ -32,6 +33,7 @@ class FakeSonyAvr:
         self.mute = {1: "off" if not legacy_v10 else False, 2: "off", 3: "off"}
         self.input_uri = {1: "extInput:game", 2: "extInput:sat-catv", 3: "extInput:tv"}
         self.sound_field = "multiStereo"
+        self.sound_targets = ("soundField", "")  # the getSoundSettings targets it answers
         self.calls = []
         self.lock = threading.Lock()
 
@@ -39,6 +41,21 @@ class FakeSonyAvr:
         if out and "zone=" in out:
             return int(out.split("zone=")[-1])
         return 1
+
+    def sound_settings(self, target):
+        """The shape of an STR-AN1000 reply: titles, value lists and other targets around the one wanted."""
+        def entry(name, current, values):
+            return {"candidate": [{"isAvailable": True, "title": f"{v} {{title}}", "titleTextID": "x" * 40, "value": v}
+                                  for v in values],
+                    "currentValue": current, "isAvailable": True, "target": name, "type": "enumTarget"}
+        fields = ["2chStereo", "direct", "AFD", "multiStereo", "sonyMode", "dolbyMode", "dtsMode", "audioEnhancer"]
+        every = [entry("360SSM", "on", ["on", "off"]), entry("calibrationType", "engineer", ["fullFlat", "engineer"] * 6),
+                 entry("soundField", self.sound_field, fields), entry("dimmer", "bright", ["bright", "dark", "off"])]
+        return [e for e in every if target in ("", e["target"])]
+
+    def sound_reads(self):
+        with self.lock:
+            return [c[3].get("target") for c in self.calls if c[1] == "getSoundSettings"]
 
     def handle_rpc(self, service, req):
         method = req.get("method")
@@ -77,6 +94,10 @@ class FakeSonyAvr:
                         return {"error": [3, "expected bool"], "id": 1}
                     self.mute[z] = m
                     return {"result": [], "id": 1}
+                if method == "getSoundSettings":
+                    if params.get("target") not in self.sound_targets:
+                        return {"error": [3, "Illegal Argument"], "id": 1}
+                    return {"result": [self.sound_settings(params["target"])], "id": 1}
                 if method == "setSoundSettings":
                     for s in params.get("settings", []):
                         if s.get("target") == "soundField":
@@ -310,11 +331,39 @@ def main():
             assert send_cmd("w1", "11", "PowerOn", dead_port, mac="11:22:33:44:55:66")["ok"] is True
             assert send_cmd("w2", "11", "WakeOnLan", dead_port, mac="11:22:33:44:55:66")["ok"] is True
 
-            # 7. Unknown command refused
+            # 7. The receiver's own volume number and its sound mode
+            def shows(**want):
+                return wait_for(lambda: all(latest_states["4"].get(k) == v for k, v in want.items()))
+            assert send_cmd("s_v", "4", "Volume", port, value=30)["ok"] is True
+            assert shows(volumeText="22", soundMode="Dolby"), latest_states["4"]
+            assert set(avr.sound_reads()) == {"soundField"}, avr.sound_reads()
+            avr.sound_field = "sonyMode"  # changed on the receiver itself
+            assert shows(soundMode="A.F.D. Movie"), latest_states["4"]
+            avr.sound_field = "someNewMode"  # not in the table: its own value
+            assert shows(soundMode="someNewMode"), latest_states["4"]
+            avr.sound_field = "aSoundModeNameThatIsTooLong"  # over 23 bytes: left out
+            assert shows(soundMode=None), latest_states["4"]
+            avr.sound_field = "AFD"
+            avr.sound_targets = ("",)  # only the list of every target
+            assert shows(soundMode="A.F.D."), latest_states["4"]
+            assert avr.sound_reads()[-1] == ""
+            avr.sound_targets = ()  # neither: the mode goes, and it is not asked again
+            assert shows(soundMode=None), latest_states["4"]
+            time.sleep(0.4)
+            reads = len(avr.sound_reads())
+            time.sleep(1.0)
+            assert len(avr.sound_reads()) == reads, "still asks a receiver that refused both forms"
+            avr.sound_targets = ("soundField", "")
+            avr.power = "standby"  # off and on again: asked again
+            assert shows(power="off", soundMode=None), latest_states["4"]
+            avr.power = "active"
+            assert shows(power="on", soundMode="A.F.D."), latest_states["4"]
+
+            # 8. Unknown command refused
             assert send_cmd("r_bad", "4", "NoSuchCmd", port)["ok"] is False
 
             tx.close()
-            print("[+] ALL sony-audio fake AVR tests passed (strict stateSource, streaming inventory, rate-limit, 0-100%, v1.0, WoL)!")
+            print("[+] ALL sony-audio fake AVR tests passed (strict stateSource, streaming inventory, rate-limit, 0-100%, v1.0, WoL, sound mode)!")
         finally:
             stop_rx.set()
             proc.terminate()
