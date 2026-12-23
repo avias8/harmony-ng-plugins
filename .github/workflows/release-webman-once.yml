@@ -1,0 +1,37 @@
+# One-off, not for main: releases webman-ps3 0.1.0 alone. The Release Plugins workflow would also
+# publish ps3-bd-remote 1.3.0, which nobody has asked for.
+name: One-off release of webman-ps3 0.1.0
+on:
+  push:
+    branches: [claude/project-thread-dc68if]
+    paths: ['.github/workflows/release-webman-once.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: 39b16187abfa96a40c80412eb113841cd1095094
+      RUN: "51420535919"
+    steps:
+      - name: Wait for main's CI and take its archives
+        run: |
+          set -euo pipefail
+          gh run watch "$RUN" --exit-status --interval 20 >/dev/null
+          test "$(gh run view "$RUN" --json headSha -q .headSha)" = "$SHA"
+          gh run download "$RUN" -n plugin-archives -D dist
+      - name: Release
+        run: |
+          set -euo pipefail
+          a=dist/webman-ps3-plugin.tar.gz
+          b=dist/webman-ps3-plugin-v4-time64.tar.gz
+          tar -xzOf "$a" manifest.json | python3 -c 'import json,sys; m=json.load(sys.stdin); assert (m["id"], m["version"]) == ("webman-ps3", "0.1.0")'
+          tar -xzOf "$b" manifest.json | python3 -c 'import json,sys; assert json.load(sys.stdin)["platform"] == "v4-time64"'
+          sa=$(sha256sum "$a" | cut -d' ' -f1); sb=$(sha256sum "$b" | cut -d' ' -f1)
+          printf 'webman-ps3 0.1.0\n\nSHA-256 of webman-ps3-plugin.tar.gz: `%s`\nSHA-256 of webman-ps3-plugin-v4-time64.tar.gz (v4-time64 Hubs): `%s`\n\nBuilt from %s.\n' "$sa" "$sb" "$SHA" > notes.md
+          gh release create webman-ps3-v0.1.0 "$a" "$b" --target "$SHA" --title "webman-ps3 0.1.0" --notes-file notes.md --latest=false
+          echo "SHAV4 $sa"
+          echo "SHAT64 $sb"
