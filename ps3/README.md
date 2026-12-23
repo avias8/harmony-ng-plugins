@@ -14,8 +14,9 @@ names the transport (`bluetooth-bd-v1`), and its device's commands are that tran
 
 ## With the PS3 Blu-ray remote plugin
 
-`ps3-bd-remote` (input) and `ps3` (output) share one code space: a BD remote key's code is the
-same code the Hub sends to the console. An activity can pass the BD remote straight through to
-the PS3 device (harmony-ng `docs/API.md` 6.2c): each key goes out as its own code, holds included,
-and a key with a binding of its own keeps it. `scripts/check_bd_plugins.py` checks that this
-plugin has a command for every code of every bluetooth-bd-v1 input plugin.
+`ps3-bd-remote` declares that its key codes are the BD Remote's (`"code_space": "ps3-bd"`), the codes
+the Hub sends to the console. While an activity with the PS3 device runs, each of its keys that nobody
+mapped goes to the console as its own code, holds included, with nothing to set up (harmony-ng
+`docs/API.md` 6.2d). A `"classic:*"` binding (6.2c) does the same in an activity without the PS3
+device. `scripts/check_bd_plugins.py` checks that this plugin has a command for every code of such an
+input plugin.

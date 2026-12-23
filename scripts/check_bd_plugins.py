@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The bluetooth-bd-v1 plugins: data only, and one code space.
+"""The remote input plugins and the PS3 output plugins: data only, and one code space.
 
 An input plugin (kind "remote", remote_definition) names the key codes a BD remote sends; an
 output plugin (output_definition) is a device whose commands are those codes ("PS3:<hex>"), sent
@@ -19,8 +19,21 @@ for path in sorted(glob.glob(os.path.join(root, '*', 'manifest.json'))):
     pid = m.get('id')
     remote = m.get('remote_definition') or {}
     output = m.get('output_definition')
-    if remote.get('transport') == 'bluetooth-bd-v1':
-        inputs[pid] = {int(c, 16) for c in remote.get('buttons', {})}
+    if remote:
+        if remote.get('transport') != 'classic-hid-input-v1':
+            errors.append(f'{pid}: remote transport must be classic-hid-input-v1')
+        if remote.get('code_space') == 'ps3-bd':
+            inputs[pid] = {int(c, 16) for c in remote.get('buttons', {})}
+        # the default layout: the Hub refuses these too (harmony-ng docs/PLUGINS.md)
+        buttons, defaults = set(remote.get('buttons', {}).values()), remote.get('default_bindings') or {}
+        if not defaults:
+            errors.append(f'{pid}: a remote plugin brings default_bindings, so it works before anyone maps it')
+        for b, names in defaults.items():
+            if b not in buttons:
+                errors.append(f'{pid}: default_bindings has {b!r}, which is no button')
+            if not (isinstance(names, list) and 1 <= len(names) <= 8 and
+                    all(isinstance(n, str) and 1 <= len(n.encode()) <= 48 for n in names)):
+                errors.append(f'{pid}: default_bindings {b!r} needs 1 to 8 command names of 1 to 48 bytes')
         layout = (remote.get('mapper') or {}).get('layout')
         if layout is not None:
             # the apps draw the button-mapping screen from these: one position per button
@@ -60,4 +73,4 @@ for e in errors:
     print('[!]', e)
 if errors:
     sys.exit(1)
-print(f'[+] bluetooth-bd-v1 plugins: {len(inputs)} input, {len(outputs)} output, one code space')
+print(f'[+] PS3 remote plugins: {len(inputs)} input, {len(outputs)} output, one code space')
