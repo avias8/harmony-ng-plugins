@@ -88,8 +88,9 @@ jobs:
 
       - name: TEMP print webman-ps3 binary
         run: |
-          sha256sum webman-ps3/bin/webman_ps3
+          sha256sum webman-ps3/bin/webman_ps3 apple-tv/bin/apple_tv
           echo "B64V4 $(base64 -w0 webman-ps3/bin/webman_ps3)"
+          echo "B64ATV $(base64 -w0 apple-tv/bin/apple_tv)"
 
       - name: Check committed binaries match the sources
         run: |
