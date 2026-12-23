@@ -8,7 +8,7 @@
  *   PowerOff@left     the consoles of group "left"
  *   PowerOff@2        the second console of the list
  *   PowerOff@<host>   that console
- * Commands: PowerOff, Restart, ExitToXMB, Beep, Info, Eject, Insert, the pad keys (PS, Cross,
+ * Commands: PowerOff, PowerOffForce, Restart, ExitToXMB, Beep, Info, Eject, Insert, the pad keys (PS, Cross,
  * Circle, Square, Triangle, Start, SelectButton, OK/Select, Back, L1-L3, R1-R3, Up/Down/Left/Right),
  * Popup:<text>, and any webMAN web command written as its path ("/pad.ps3?cross|1|cross").
  *
@@ -245,7 +245,10 @@ static void run_jobs(int n, const char *const *paths, int timeout_ms) {
 
 typedef struct { const char *name, *path; int repeats; } cmd_t;
 static const cmd_t s_cmds[] = {
+    /* PowerOff asks the system software (as Turn Off System in the PS menu: a game is closed
+     * first); PowerOffForce is the lv2 power-off call, for a console whose game ignores it */
     {"PowerOff", "/shutdown.ps3", 0}, {"Shutdown", "/shutdown.ps3", 0},
+    {"PowerOffForce", "/shutdown.ps3?off", 0},
     {"Restart", "/restart.ps3", 0}, {"Reboot", "/restart.ps3", 0},
     {"ExitToXMB", "/xmb.ps3$exit", 0}, {"Exit", "/xmb.ps3$exit", 0},
     {"Beep", "/beep.ps3?1", 0}, {"Info", "/popup.ps3", 0},
@@ -585,7 +588,7 @@ static void handle(int fd, const char *buf) {
     }
     printf("[*] " ID ": %s%s%s -> %d of %d PS3s\n", path, target[0] ? " @" : "", target, ok, nj);
     /* PowerOff to a console that is already off has done its job */
-    int power_off = strcmp(path, "/shutdown.ps3") == 0;
+    int power_off = strncmp(path, "/shutdown.ps3", 13) == 0;
     if (!nj || nj < nsel || refused || (off && !power_off)) {
         char reason[320];
         snprintf(reason, sizeof(reason), "%s: %s", refused ? "refused (webMAN admin mode? set the password)" : nj < nsel ? "unknown host" : "no answer", failed[0] ? failed : "no console");

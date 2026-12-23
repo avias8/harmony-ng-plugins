@@ -52,6 +52,10 @@
         "keyCode": "PLUGIN:webman-ps3:PowerOff"
       },
       {
+        "name": "PowerOffForce",
+        "keyCode": "PLUGIN:webman-ps3:PowerOffForce"
+      },
+      {
         "name": "Restart",
         "keyCode": "PLUGIN:webman-ps3:Restart"
       },

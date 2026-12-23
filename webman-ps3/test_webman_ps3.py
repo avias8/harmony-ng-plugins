@@ -107,6 +107,10 @@ try:
           drain() == [('127.0.0.2', '/shutdown.ps3'), ('127.0.0.3', '/shutdown.ps3'),
                       ('127.0.0.4', '/shutdown.ps3'), ('127.0.0.4', 'refused /shutdown.ps3')])
 
+    p.send('PowerOffForce@1', id='1b', device_id='7', config=CFG)
+    check('PowerOffForce@1 -> ok', (reply_for('1b') or {}).get('ok'))
+    check('PowerOffForce@1 -> /shutdown.ps3?off', drain() == [('127.0.0.2', '/shutdown.ps3?off')])
+
     # targets: a group, a number, a host
     p.send('Restart@left', id='2', device_id='7', config=CFG)
     check('Restart@left -> ok', (reply_for('2') or {}).get('ok'))

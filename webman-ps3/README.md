@@ -24,7 +24,8 @@ PS3 or on a Hub.
 
 | Command | What webMAN gets |
 |---|---|
-| `PowerOff` (`Shutdown`) | `/shutdown.ps3` |
+| `PowerOff` (`Shutdown`) | `/shutdown.ps3`: the system software's shutdown, as Turn Off System in the PS menu (a running game is closed first) |
+| `PowerOffForce` | `/shutdown.ps3?off`: the system power-off call, for a console a game keeps on. The game gets no chance to save |
 | `Restart` (`Reboot`) | `/restart.ps3` |
 | `ExitToXMB` (`Exit`) | `/xmb.ps3$exit` (quit the game) |
 | `Info`, `Beep` | `/popup.ps3` (system info on screen), `/beep.ps3?1` |
