@@ -513,7 +513,7 @@ static void find_ps3s(const char *hint, int port) {
         snprintf(hosts + l, sizeof(hosts) - l, "%s%s", found ? ", " : "", ip);
         if (found < MAX_PICK)
             il += (size_t)snprintf(items + il, sizeof(items) - il,
-                                   "%s{\"id\": \"%s\", \"label\": \"PlayStation 3\", \"detail\": \"%s\"}",
+                                   "%s{\"id\": \"%s\", \"label\": \"%s\", \"detail\": \"webMAN MOD\"}",
                                    found ? ", " : "", ip, ip);
         found++;
     }
