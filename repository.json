@@ -578,18 +578,18 @@
       "id": "webman-ps3",
       "kind": "device",
       "name": "PS3 with webMAN MOD (network)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "min_harmony_version": "4.0.0",
       "author": "Harmony-NG Community",
-      "description": "Power off, restart and drive one or many PlayStation 3 consoles running webMAN MOD over the network, all at once or by group, without Bluetooth. Finds the consoles on your network and reports how many are on. Tried on one real PS3; several consoles at once not yet.",
+      "description": "Power off, restart and drive one or many PlayStation 3 consoles running webMAN MOD over the network, all at once or by group, without Bluetooth. Finds the consoles on your network and reports how many are on.",
       "homepage": "https://github.com/avias8/harmony-ng-plugins/tree/main/webman-ps3",
-      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/webman-ps3-v0.1.0/webman-ps3-plugin.tar.gz",
-      "sha256": "24298f3285258603f23d1c91c4da719ddc7b2a33f1143c44adbda4f349d64387",
+      "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/webman-ps3-v0.2.0/webman-ps3-plugin.tar.gz",
+      "sha256": "f4ed72c17d95b67598d01bc5d1dec03633517fde84439dda19a5fc9c98f8d4ce",
       "next": [
         {
-          "version": "0.1.0",
-          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/webman-ps3-v0.1.0/webman-ps3-plugin-v4-time64.tar.gz",
-          "sha256": "b6ddaaee1e59150951606e0a140bbeba84f444f8c831240c852df3d509cbdbc8",
+          "version": "0.2.0",
+          "download_url": "https://github.com/avias8/harmony-ng-plugins/releases/download/webman-ps3-v0.2.0/webman-ps3-plugin-v4-time64.tar.gz",
+          "sha256": "c2bd0edd3b2c2136e93550a71c1f52256a842524c2a95a8bd42369947f2c53cd",
           "min_harmony_version": "4.0.0",
           "platform": "v4-time64"
         }
@@ -602,7 +602,11 @@
             "key": "hosts",
             "label": "PS3 addresses (comma separated; groups: name=ip, ip; name2=ip)",
             "type": "string",
-            "placeholder": "192.168.1.31, 192.168.1.32"
+            "placeholder": "192.168.1.31, 192.168.1.32",
+            "picker": {
+              "source": "pairing",
+              "button": "Find PS3s"
+            }
           },
           {
             "key": "port",
