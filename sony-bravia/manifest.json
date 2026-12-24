@@ -1,7 +1,7 @@
 {
   "id": "sony-bravia",
   "name": "Sony Bravia TV",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Harmony-NG Community",
   "description": "Control Sony Bravia TVs (2013 and later) with their IP control API and a pre-shared key: every remote key, power on and off, HDMI inputs, text, and Wake-on-LAN.",
   "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/sony-bravia",
@@ -31,6 +31,12 @@
         "label": "MAC Address (optional, for Wake-on-LAN)",
         "type": "string",
         "placeholder": "learned while the TV is on"
+      },
+      {
+        "key": "tuner",
+        "label": "TV tuner (optional)",
+        "type": "string",
+        "placeholder": "the TV's own, or dvbt, dvbc, dvbs, atsct"
       }
     ],
     "default_commands": [
@@ -199,24 +205,24 @@
         "keyCode": "PLUGIN:sony-bravia:Input"
       },
       {
-        "name": "TV",
-        "keyCode": "PLUGIN:sony-bravia:TV"
+        "name": "InputTV",
+        "keyCode": "PLUGIN:sony-bravia:InputTV"
       },
       {
-        "name": "HDMI 1",
-        "keyCode": "PLUGIN:sony-bravia:HDMI 1"
+        "name": "InputHDMI1",
+        "keyCode": "PLUGIN:sony-bravia:InputHDMI1"
       },
       {
-        "name": "HDMI 2",
-        "keyCode": "PLUGIN:sony-bravia:HDMI 2"
+        "name": "InputHDMI2",
+        "keyCode": "PLUGIN:sony-bravia:InputHDMI2"
       },
       {
-        "name": "HDMI 3",
-        "keyCode": "PLUGIN:sony-bravia:HDMI 3"
+        "name": "InputHDMI3",
+        "keyCode": "PLUGIN:sony-bravia:InputHDMI3"
       },
       {
-        "name": "HDMI 4",
-        "keyCode": "PLUGIN:sony-bravia:HDMI 4"
+        "name": "InputHDMI4",
+        "keyCode": "PLUGIN:sony-bravia:InputHDMI4"
       },
       {
         "name": "Exit",

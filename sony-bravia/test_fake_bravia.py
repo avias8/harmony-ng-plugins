@@ -11,12 +11,13 @@ PSK = '0000'
 KNOWN = {'Home': 'AAAAAQAAAAEAAABgAw==', 'Back': 'AAAAAgAAAJcAAAAjAw==', 'Up': 'AAAAAQAAAAEAAAB0Aw==',
          'Select': 'AAAAAQAAAAEAAABlAw==', 'VolumeUp': 'AAAAAQAAAAEAAAASAw==', 'Netflix': 'AAAAAgAAABoAAAB8Aw==',
          'Guide': 'AAAAAgAAAKQAAABbAw==', 'ActionMenu': 'AAAAAgAAAMQAAABLAw==', 'Blue': 'AAAAAgAAAJcAAAAkAw==',
-         'TV': 'AAAAAQAAAAEAAAAkAw==', '0': 'AAAAAQAAAAEAAAAJAw==', 'Pause': 'AAAAAgAAAJcAAAAZAw=='}
+         '0': 'AAAAAQAAAAEAAAAJAw==', 'Pause': 'AAAAAgAAAJcAAAAZAw=='}
 
 
 class TV:
     power = 'active'
     offline = False  # answers nothing but 503
+    tuners = ['tv:dvbt']  # what getSourceList of scheme tv lists
     polls = 0        # getPowerStatus requests
     ircc = queue.Queue()
     rpc = queue.Queue()
@@ -56,6 +57,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 if m['method'] == 'setPowerStatus':
                     TV.power = 'active' if m['params'][0]['status'] else 'standby'
                 out = b'{"result":[],"id":1}'
+                if m['method'] == 'getSourceList':
+                    out = json.dumps({'result': [[{'source': t} for t in TV.tuners]], 'id': 1}).encode()
         self.send_response(200)
         self.send_header('Content-Length', str(len(out)))
         self.end_headers()
@@ -133,6 +136,32 @@ try:
     p.send('HDMI 3', config=cfg)
     check('HDMI 3 -> setPlayContent extInput:hdmi?port=3',
           TV.get(TV.rpc) == ('/sony/avContent', 'setPlayContent', {'uri': 'extInput:hdmi?port=3'}))
+    p.send('InputHDMI2', config=cfg)
+    check('InputHDMI2 -> setPlayContent extInput:hdmi?port=2',
+          TV.get(TV.rpc) == ('/sony/avContent', 'setPlayContent', {'uri': 'extInput:hdmi?port=2'}))
+
+    def tuner(name, tuners, want, **extra):
+        TV.tuners = tuners
+        p.send(name, config=dict(cfg, **extra))
+        asked = TV.get(TV.rpc)
+        played = TV.get(TV.rpc, 0.6 if want is None else 2.0)
+        sent = TV.get(TV.ircc, 2.0 if want is None else 0.3)
+        label = '%s, TV lists %s%s' % (name, tuners, ' ' + str(extra) if extra else '')
+        check('%s: asks for the tv sources' % label,
+              asked == ('/sony/avContent', 'getSourceList', {'scheme': 'tv'}))
+        if want is None:
+            check('%s -> the TV key' % label, played is None and sent == 'AAAAAQAAAAEAAAAkAw==')
+        else:
+            check('%s -> %s, no TV key' % (label, want),
+                  played == ('/sony/avContent', 'setPlayContent', {'uri': want}) and sent is None)
+
+    tuner('InputTV', ['tv:dvbt'], 'tv:dvbt')
+    tuner('TV', ['tv:atsct', 'tv:analog'], 'tv:atsct')
+    tuner('Tuner', ['tv:analog', 'tv:dvbc'], 'tv:dvbc')
+    tuner('InputTV', ['tv:dvbt', 'tv:dvbs'], 'tv:dvbs', tuner='dvbs')
+    tuner('InputTV', ['tv:dvbt', 'tv:dvbs'], 'tv:dvbs', tuner='tv:dvbs')
+    tuner('InputTV', ['tv:dvbt'], 'tv:dvbt', tuner='dvbc')
+    tuner('InputTV', [], None)
     p.send('Volume', value=15, config=cfg)
     check('Volume 15 -> setAudioVolume', TV.get(TV.rpc) == ('/sony/audio', 'setAudioVolume', {'target': 'speaker', 'volume': '15'}))
     p.send('text:hello', config=cfg)
