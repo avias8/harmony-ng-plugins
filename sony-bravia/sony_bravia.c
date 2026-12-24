@@ -321,7 +321,7 @@ static void handle(int fd, const char *buf) {
         plg_reply(fd, &m, rc == 0, rc == 0 ? NULL : err);
         if (rc == 0) answered(m.host);
     } else if (plg_prefix(cmd, "HDMI") || plg_prefix(cmd, "InputHDMI")) {
-        const char *n = strstr(cmd, "HDMI") + 4;
+        const char *n = cmd + (plg_prefix(cmd, "InputHDMI") ? 9 : 4);
         while (*n == ' ' || *n == '_') n++;
         snprintf(params, sizeof(params), "{\"uri\":\"extInput:hdmi?port=%c\"}", *n >= '1' && *n <= '9' ? *n : '1');
         rc = rpc(m.host, psk, "avContent", "setPlayContent", "1.0", params, NULL, 0);

@@ -140,6 +140,11 @@ try:
     check('InputHDMI2 -> setPlayContent extInput:hdmi?port=2',
           TV.get(TV.rpc) == ('/sony/avContent', 'setPlayContent', {'uri': 'extInput:hdmi?port=2'}))
 
+    for name, port in (('hdmi 3', 3), ('inputhdmi4', 4)):
+        p.send(name, config=cfg)
+        check('%s (lower case) -> extInput:hdmi?port=%d' % (name, port),
+              TV.get(TV.rpc) == ('/sony/avContent', 'setPlayContent', {'uri': 'extInput:hdmi?port=%d' % port}))
+
     def tuner(name, tuners, want, **extra):
         TV.tuners = tuners
         p.send(name, config=dict(cfg, **extra))
