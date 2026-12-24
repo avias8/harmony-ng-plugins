@@ -17,6 +17,7 @@ KNOWN = {'Home': 'AAAAAQAAAAEAAABgAw==', 'Back': 'AAAAAgAAAJcAAAAjAw==', 'Up': '
 class TV:
     power = 'active'
     offline = False  # answers nothing but 503
+    ircc_path = '/sony/IRCC'  # case sensitive: any other spelling is not found
     tuners = ['tv:dvbt']  # what getSourceList of scheme tv lists
     polls = 0        # getPowerStatus requests
     ircc = queue.Queue()
@@ -45,7 +46,12 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         out = b''
-        if self.path == '/sony/IRCC':
+        if self.path.lower() == '/sony/ircc' and self.path != TV.ircc_path:
+            self.send_response(404)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if self.path == TV.ircc_path:
             TV.ircc.put(re.search('<IRCCCode>(.*)</IRCCCode>', body).group(1))
         else:
             m = json.loads(body)
@@ -117,6 +123,11 @@ try:
         p.send(name, config=cfg)
         got = TV.get(TV.ircc)
         check('%s -> IRCC %s' % (name, code), got == code)
+
+    for path in ('/sony/ircc', '/sony/IRCC'):
+        TV.ircc_path = path
+        p.send('ChannelUp', config=cfg)
+        check('a TV that takes keys at %s only' % path, TV.get(TV.ircc) == 'AAAAAQAAAAEAAAAQAw==')
 
     for a in ('press', 'repeat', 'repeat', 'release'):
         p.send('VolumeDown', a, config=cfg)

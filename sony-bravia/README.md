@@ -40,6 +40,8 @@ and `InputHDMI1`-`InputHDMI4` in the device's commands, or add the device again.
 the first one, analog last. To use another one (cable, satellite), set **TV tuner** on the device
 to its name, for example `dvbc`.
 
+Remote keys go to `/sony/IRCC` or `/sony/ircc`: TVs differ, and the plugin finds which one answers.
+
 ## State
 
 A device whose state source on the Hub is the plugin (`"stateSource": "plugin"`) has its power

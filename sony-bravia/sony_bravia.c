@@ -108,7 +108,7 @@ static int post(const char *host, const char *psk, const char *path, const char 
     else if (code < 0 && s_quiet) return -1;
     else if (code < 0) printf("[-] " ID ": %s does not answer\n", host);
     else if (code != 200) printf("[-] " ID ": %s answered HTTP %d to %s\n", host, code, path);
-    return code == 200 ? 0 : -1;
+    return code == 200 ? 0 : code < 0 ? -1 : code;
 }
 
 static int send_ircc(const char *host, const char *psk, const char *code) {
@@ -118,9 +118,20 @@ static int send_ircc(const char *host, const char *psk, const char *code) {
              "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
              "<u:X_SendIRCC xmlns:u=\"urn:schemas-sony-com:service:IRCC:1\"><IRCCCode>%s</IRCCCode>"
              "</u:X_SendIRCC></s:Body></s:Envelope>", code);
-    return post(host, psk, "/sony/IRCC",
-                "Content-Type: text/xml; charset=UTF-8\r\n"
-                "SOAPACTION: \"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"\r\n", body, NULL, 0);
+    /* The path is case sensitive, and TVs differ: the other spelling is tried when the TV answers
+     * with an HTTP error, and the one that worked goes first from then on */
+    static const char *const paths[] = {"/sony/IRCC", "/sony/ircc"};
+    static int first;
+    int rc = -1;
+    for (int i = 0; i < 2; i++) {
+        int p = (first + i) % 2;
+        rc = post(host, psk, paths[p],
+                  "Content-Type: text/xml; charset=UTF-8\r\n"
+                  "SOAPACTION: \"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"\r\n", body, NULL, 0);
+        if (rc == 0) first = p;
+        if (rc <= 0 || rc == 403) break; /* sent, no answer, or the key refused */
+    }
+    return rc == 0 ? 0 : -1;
 }
 
 /* JSON-RPC call; the answer in resp. 0 when the TV answered without an "error". */
