@@ -81,7 +81,6 @@ static const ircc_t s_ircc[] = {
     {"Rev", 0x97, 0x1B}, {"Next", 0x97, 0x3D}, {"Previous", 0x97, 0x3C}, {"Prev", 0x97, 0x3C},
     {"Record", 0x97, 0x20}, {"Options", 0x97, 0x36}, {"Red", 0x97, 0x25}, {"Green", 0x97, 0x26},
     {"Yellow", 0x97, 0x27}, {"Blue", 0x97, 0x24}, {"Captions", 0x97, 0x28}, {"Subtitles", 0x97, 0x28},
-    {"TV", 1, 0x24}, {"InputTV", 1, 0x24}, {"Tuner", 1, 0x24}, /* the built-in tuner (SIRC 1, 36) */
     {"Netflix", 0x1A, 0x7C}, {"Guide", 0xA4, 0x5B}, {"ActionMenu", 0xC4, 0x4B},
     {NULL, 0, 0}
 };
@@ -109,7 +108,7 @@ static int post(const char *host, const char *psk, const char *path, const char 
     else if (code < 0 && s_quiet) return -1;
     else if (code < 0) printf("[-] " ID ": %s does not answer\n", host);
     else if (code != 200) printf("[-] " ID ": %s answered HTTP %d to %s\n", host, code, path);
-    return code == 200 ? 0 : -1;
+    return code == 200 ? 0 : code < 0 ? -1 : code;
 }
 
 static int send_ircc(const char *host, const char *psk, const char *code) {
@@ -119,9 +118,20 @@ static int send_ircc(const char *host, const char *psk, const char *code) {
              "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
              "<u:X_SendIRCC xmlns:u=\"urn:schemas-sony-com:service:IRCC:1\"><IRCCCode>%s</IRCCCode>"
              "</u:X_SendIRCC></s:Body></s:Envelope>", code);
-    return post(host, psk, "/sony/IRCC",
-                "Content-Type: text/xml; charset=UTF-8\r\n"
-                "SOAPACTION: \"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"\r\n", body, NULL, 0);
+    /* The path is case sensitive, and TVs differ: the other spelling is tried when the TV answers
+     * with an HTTP error, and the one that worked goes first from then on */
+    static const char *const paths[] = {"/sony/IRCC", "/sony/ircc"};
+    static int first;
+    int rc = -1;
+    for (int i = 0; i < 2; i++) {
+        int p = (first + i) % 2;
+        rc = post(host, psk, paths[p],
+                  "Content-Type: text/xml; charset=UTF-8\r\n"
+                  "SOAPACTION: \"urn:schemas-sony-com:service:IRCC:1#X_SendIRCC\"\r\n", body, NULL, 0);
+        if (rc == 0) first = p;
+        if (rc <= 0 || rc == 403) break; /* sent, no answer, or the key refused */
+    }
+    return rc == 0 ? 0 : -1;
 }
 
 /* JSON-RPC call; the answer in resp. 0 when the TV answered without an "error". */
@@ -142,6 +152,46 @@ static int rpc(const char *host, const char *psk, const char *service, const cha
         return -1;
     }
     return 0;
+}
+
+/* The first tuner source the TV lists ("tv:dvbt", "tv:atsct", ...) into out; "want" (the
+ * device's "tuner" setting, with or without "tv:") picks one. Analog only when nothing else is
+ * listed. 0 when a source was found. */
+static int tuner_source(const char *host, const char *psk, const char *want, char *out, size_t sz) {
+    static char resp[2048];
+    out[0] = '\0';
+    if (rpc(host, psk, "avContent", "getSourceList", "1.0", "{\"scheme\":\"tv\"}", resp, sizeof(resp)) != 0) return -1;
+    if (strncmp(want, "tv:", 3) == 0) want += 3;
+    char first[32] = "";
+    for (const char *p = resp; (p = strstr(p, "\"source\"")) != NULL; p += 8) {
+        char src[32];
+        plg_json_str(p, "source", src, sizeof(src));
+        if (!plg_prefix(src, "tv:") || strpbrk(src, "\"\\")) continue;
+        if (want[0] && strcmp(src + 3, want) == 0) {
+            snprintf(out, sz, "%s", src);
+            return 0;
+        }
+        if (!first[0] || (strcmp(first, "tv:analog") == 0 && strcmp(src, "tv:analog") != 0)) {
+            snprintf(first, sizeof(first), "%s", src);
+        }
+    }
+    if (want[0] && first[0]) printf("[-] " ID ": %s has no tuner '%s', using %s\n", host, want, first);
+    snprintf(out, sz, "%s", first);
+    return first[0] ? 0 : -1;
+}
+
+/* The built-in tuner: the source the TV itself lists. A TV that lists none (or does not take it)
+ * gets the remote's TV key (SIRC 1, 36), which some Google TV models ignore. */
+static int tuner(const char *host, const char *psk, const char *want) {
+    char src[32], params[64];
+    if (tuner_source(host, psk, want, src, sizeof(src)) == 0) {
+        snprintf(params, sizeof(params), "{\"uri\":\"%s\"}", src);
+        if (rpc(host, psk, "avContent", "setPlayContent", "1.0", params, NULL, 0) == 0) return 0;
+    }
+    static const ircc_t key = {"TV", 1, 0x24};
+    char code[32];
+    ircc_code(&key, code, sizeof(code));
+    return send_ircc(host, psk, code);
 }
 
 /* "active", "standby", or "" when the TV does not answer */
@@ -275,8 +325,14 @@ static void handle(int fd, const char *buf) {
         plg_json_escape(cmd + 5, esc, sizeof(esc));
         rc = send_ircc(m.host, psk, esc);
         plg_reply(fd, &m, rc == 0, rc == 0 ? NULL : err);
-    } else if (plg_prefix(cmd, "HDMI")) {
-        const char *n = cmd + 4;
+    } else if (plg_streq(cmd, "InputTV") || plg_streq(cmd, "TV") || plg_streq(cmd, "Tuner")) {
+        char want[32];
+        plg_json_str(buf, "tuner", want, sizeof(want));
+        rc = tuner(m.host, psk, want);
+        plg_reply(fd, &m, rc == 0, rc == 0 ? NULL : err);
+        if (rc == 0) answered(m.host);
+    } else if (plg_prefix(cmd, "HDMI") || plg_prefix(cmd, "InputHDMI")) {
+        const char *n = cmd + (plg_prefix(cmd, "InputHDMI") ? 9 : 4);
         while (*n == ' ' || *n == '_') n++;
         snprintf(params, sizeof(params), "{\"uri\":\"extInput:hdmi?port=%c\"}", *n >= '1' && *n <= '9' ? *n : '1');
         rc = rpc(m.host, psk, "avContent", "setPlayContent", "1.0", params, NULL, 0);

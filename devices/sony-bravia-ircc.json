@@ -265,7 +265,7 @@
       ]
     },
     {
-      "name": "TV",
+      "name": "InputTV",
       "transport": "http",
       "httpMethod": "POST",
       "httpPath": "/sony/IRCC",
@@ -279,7 +279,7 @@
       ]
     },
     {
-      "name": "HDMI 1",
+      "name": "InputHDMI1",
       "transport": "http",
       "httpMethod": "POST",
       "httpPath": "/sony/IRCC",
@@ -293,7 +293,7 @@
       ]
     },
     {
-      "name": "HDMI 2",
+      "name": "InputHDMI2",
       "transport": "http",
       "httpMethod": "POST",
       "httpPath": "/sony/IRCC",
@@ -307,7 +307,7 @@
       ]
     },
     {
-      "name": "HDMI 3",
+      "name": "InputHDMI3",
       "transport": "http",
       "httpMethod": "POST",
       "httpPath": "/sony/IRCC",
@@ -321,7 +321,7 @@
       ]
     },
     {
-      "name": "HDMI 4",
+      "name": "InputHDMI4",
       "transport": "http",
       "httpMethod": "POST",
       "httpPath": "/sony/IRCC",

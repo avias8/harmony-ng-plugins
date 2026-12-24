@@ -20,8 +20,8 @@ No pairing: the key is the authentication. A wrong key is logged as refused.
 | `VolumeUp` `VolumeDown` `VolumeMute` `ChannelUp` `ChannelDown` `LastChannel` | repeat while held |
 | `Play` `Pause` `Stop` `FastForward` `Rewind` `Next` `Previous` `Record` `0`-`9` `Red` `Green` `Yellow` `Blue` `Input` `Netflix` | IRCC codes |
 | `ircc:<code>` | any IRCC code (base64, from the TV's `getRemoteControllerInfo`) |
-| `TV` (`InputTV`, `Tuner`) | the built-in tuner (IRCC, Sony code 1/36) |
-| `HDMI 1`-`HDMI 4` | switch input (`setPlayContent`) |
+| `InputTV` (`TV`, `Tuner`) | the built-in tuner: the source the TV lists (`getSourceList`), else the remote's TV key |
+| `InputHDMI1`-`InputHDMI4` (`HDMI 1`-`HDMI 4`) | switch input (`setPlayContent`) |
 | `Volume` | set the volume to the command's value (0-100) |
 | `app:<uri>` | `setActiveApp` with the app URI the TV lists |
 | `text:<text>` | type into the text field on screen |
@@ -29,6 +29,18 @@ No pairing: the key is the authentication. A wrong key is logged as refused.
 | `PowerOff` | `setPowerStatus` false while on |
 | `PowerToggle` | by the TV's power status |
 | `WakeOnLan` | the magic packet only |
+
+## Inputs and the tuner
+
+The app offers commands named `Input...` in an activity's Inputs step. A device added before
+version 1.2.0 has `HDMI 1`-`HDMI 4`, which still work but are not offered there: add `InputTV`
+and `InputHDMI1`-`InputHDMI4` in the device's commands, or add the device again.
+
+`InputTV` asks the TV which tuners it has (for example `tv:dvbt` or `tv:atsct`) and switches to
+the first one, analog last. To use another one (cable, satellite), set **TV tuner** on the device
+to its name, for example `dvbc`.
+
+Remote keys go to `/sony/IRCC` or `/sony/ircc`: TVs differ, and the plugin finds which one answers.
 
 ## State
 
