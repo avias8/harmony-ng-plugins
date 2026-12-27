@@ -104,8 +104,6 @@ static const atv_cmd_map_t ATV_CMD_MAP[] = {
     {"ChannelUp", HID_CHANNEL_UP},
     {"ChannelDown", HID_CHANNEL_DOWN},
     {"Guide", HID_GUIDE},
-    {"PageUp", HID_PAGE_UP},
-    {"PageDown", HID_PAGE_DOWN},
     {"Mute", HID_MUTE},
     {"ControlCenter", HID_CONTROL_CENTER},
 };
