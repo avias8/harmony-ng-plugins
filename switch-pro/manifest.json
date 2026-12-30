@@ -113,6 +113,10 @@
         "keyCode": "SWITCH:RSR"
       },
       {
+        "name": "PairLR",
+        "keyCode": "SWITCH:LR"
+      },
+      {
         "name": "Sleep",
         "keyCode": "SWITCH:Sleep"
       },
