@@ -1,0 +1,129 @@
+{
+  "id": "switch-pro",
+  "name": "Nintendo Switch / Switch 2 (Pro Controller)",
+  "version": "1.0.0",
+  "min_harmony_version": "4.2.2",
+  "kind": "device",
+  "platform": "any",
+  "author": "Harmony-NG Community",
+  "description": "Control a Nintendo Switch or Nintendo Switch 2 over Classic Bluetooth: the Hub pairs as a Switch Pro Controller and sends D-pad, face, shoulder, stick, Home, Capture, and Sleep (Home hold + A). Pair alongside switch2-wake to wake a sleeping Switch 2.",
+  "output_definition": {
+    "transport": "bluetooth-switch-v1",
+    "pairing_profile": "switch",
+    "pairing_hint": "On the Switch / Switch 2: Controllers > Change Grip/Order, then pair the Hub under Bluetooth using the Switch profile."
+  },
+  "device_definition": {
+    "device_type": "switch",
+    "display_name": "Nintendo Switch Pro Controller",
+    "default_commands": [
+      {
+        "name": "DirectionUp",
+        "keyCode": "SWITCH:Up"
+      },
+      {
+        "name": "DirectionDown",
+        "keyCode": "SWITCH:Down"
+      },
+      {
+        "name": "DirectionLeft",
+        "keyCode": "SWITCH:Left"
+      },
+      {
+        "name": "DirectionRight",
+        "keyCode": "SWITCH:Right"
+      },
+      {
+        "name": "A",
+        "keyCode": "SWITCH:A"
+      },
+      {
+        "name": "B",
+        "keyCode": "SWITCH:B"
+      },
+      {
+        "name": "X",
+        "keyCode": "SWITCH:X"
+      },
+      {
+        "name": "Y",
+        "keyCode": "SWITCH:Y"
+      },
+      {
+        "name": "Select",
+        "keyCode": "SWITCH:A"
+      },
+      {
+        "name": "Back",
+        "keyCode": "SWITCH:B"
+      },
+      {
+        "name": "L",
+        "keyCode": "SWITCH:L"
+      },
+      {
+        "name": "R",
+        "keyCode": "SWITCH:R"
+      },
+      {
+        "name": "ZL",
+        "keyCode": "SWITCH:ZL"
+      },
+      {
+        "name": "ZR",
+        "keyCode": "SWITCH:ZR"
+      },
+      {
+        "name": "LStick",
+        "keyCode": "SWITCH:LStick"
+      },
+      {
+        "name": "RStick",
+        "keyCode": "SWITCH:RStick"
+      },
+      {
+        "name": "Plus",
+        "keyCode": "SWITCH:Plus"
+      },
+      {
+        "name": "Minus",
+        "keyCode": "SWITCH:Minus"
+      },
+      {
+        "name": "Home",
+        "keyCode": "SWITCH:Home"
+      },
+      {
+        "name": "Capture",
+        "keyCode": "SWITCH:Capture"
+      },
+      {
+        "name": "LSL",
+        "keyCode": "SWITCH:LSL"
+      },
+      {
+        "name": "LSR",
+        "keyCode": "SWITCH:LSR"
+      },
+      {
+        "name": "RSL",
+        "keyCode": "SWITCH:RSL"
+      },
+      {
+        "name": "RSR",
+        "keyCode": "SWITCH:RSR"
+      },
+      {
+        "name": "PairLR",
+        "keyCode": "SWITCH:LR"
+      },
+      {
+        "name": "Sleep",
+        "keyCode": "SWITCH:Sleep"
+      },
+      {
+        "name": "PowerOff",
+        "keyCode": "SWITCH:PowerOff"
+      }
+    ]
+  }
+}

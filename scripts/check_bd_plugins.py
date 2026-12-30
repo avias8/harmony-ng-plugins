@@ -69,8 +69,21 @@ for path in sorted(glob.glob(os.path.join(root, '*', 'manifest.json'))):
                               f'missing {sorted(names - set(spots))}, extra {sorted(set(spots) - names)}')
     if output is None:
         continue
-    if output.get('transport') != 'bluetooth-bd-v1':
-        errors.append(f'{pid}: output transport must be bluetooth-bd-v1')
+    transport = output.get('transport')
+    if transport == 'bluetooth-switch-v1':
+        check_data_only(pid, m, ('entrypoint', 'files', 'dev_files', 'needs', 'requires_libs', 'remote_definition'))
+        names = set()
+        for c in (m.get('device_definition') or {}).get('default_commands', []):
+            k, n = c.get('keyCode', ''), c.get('name', '')
+            if not re.fullmatch(r'SWITCH:[A-Za-z0-9_]{1,24}', k):
+                errors.append(f'{pid}: {n}: keyCode {k!r} is not SWITCH:<name>')
+                continue
+            if n in names:
+                errors.append(f'{pid}: {n} ({k}) repeats a name')
+            names.add(n)
+        continue
+    if transport != 'bluetooth-bd-v1':
+        errors.append(f'{pid}: output transport must be bluetooth-bd-v1 or bluetooth-switch-v1')
     check_data_only(pid, m, ('entrypoint', 'files', 'dev_files', 'needs', 'requires_libs', 'remote_definition'))
     codes, names = set(), set()
     for c in (m.get('device_definition') or {}).get('default_commands', []):
