@@ -32,9 +32,10 @@
       "manufacturer": "Apple",
       "model": "Apple TV HD / 4K (tvOS 13 and later)",
       "category": "media",
-      "description": "Apple TV HD and 4K over the network with the apple-tv Companion Link plugin (PIN pairing, remote holds, apps, power, Wake-on-LAN).",
+      "description": "Apple TV HD and 4K in one unified device: Companion Link plugin (PIN pairing, apps, power, Wake-on-LAN, Now Playing) plus Bluetooth HID keyboard host for live keyboard typing.",
       "transports": [
         "plugin",
+        "bt",
         "ir"
       ],
       "file": "devices/apple-tv.json",
