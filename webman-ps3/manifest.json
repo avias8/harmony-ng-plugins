@@ -3,6 +3,7 @@
   "name": "PS3 with webMAN MOD (network)",
   "kind": "device",
   "version": "0.2.0",
+  "platform": "v4-time64",
   "min_harmony_version": "4.0.0",
   "author": "Harmony-NG Community",
   "description": "Power off, restart and drive one or many PlayStation 3 consoles running webMAN MOD over the network, all at once or by group, without Bluetooth. Finds the consoles on your network and reports how many are on.",
