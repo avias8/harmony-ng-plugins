@@ -597,7 +597,7 @@ static void auth_load(void) {
         if (strncmp(line, "has_key=", 8) == 0) {
             s_has_key = atoi(line + 8) ? 1 : 0;
         } else if (strncmp(line, "key=", 4) == 0) {
-            snprintf(s_key, sizeof(s_key), "%s", line + 4);
+            copy_str(s_key, sizeof(s_key), line + 4);
             if (s_key[0]) s_has_key = 1;
         } else if (strncmp(line, "dev=", 4) == 0) {
             char *fields[9] = {0};
@@ -1561,8 +1561,13 @@ static void fetch_finish(int http_code, const char *body, fetch_purpose_t purpos
             return;
         }
         if (st != 0 || !data) {
-            char msg[128];
-            snprintf(msg, sizeof(msg), "Meross sign-in failed (status %ld). Check your email and password.", st);
+            char info[96] = "", msg[180];
+            mr_text(body, "info", info, sizeof(info));
+            if (info[0]) {
+                snprintf(msg, sizeof(msg), "Meross sign-in failed (status %ld: %s).", st, info);
+            } else {
+                snprintf(msg, sizeof(msg), "Meross sign-in failed (status %ld). Check your email and password.", st);
+            }
             flow_finish(0, msg);
             return;
         }
@@ -1673,9 +1678,14 @@ static void fetch_read(void) {
         s_fetch.pid = 0;
     }
     int code = 0;
-    char sf[128], sbuf[32];
+    char sf[128], sbuf[256];
     snprintf(sf, sizeof(sf), "%s/s", s_tmp);
-    if (plg_read_file(sf, sbuf, sizeof(sbuf)) > 0) code = atoi(sbuf);
+    if (plg_read_file(sf, sbuf, sizeof(sbuf)) > 0) {
+        const char *p = strstr(sbuf, "status=");
+        code = p ? atoi(p + 7) : atoi(sbuf);
+        const char *e = strstr(sbuf, "error=");
+        if (code / 100 == 2 && e && e[6] && e[6] != '\n' && e[6] != '\r') code = 0;
+    }
     fetch_purpose_t purpose = s_fetch.purpose;
     char *body = s_fetch.buf;
     s_fetch.buf = NULL;

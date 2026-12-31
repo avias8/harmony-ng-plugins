@@ -359,7 +359,7 @@ except Exception:
     data = b''
     code = 0
 if status_file:
-    open(status_file, 'w').write(str(code))
+    open(status_file, 'w').write('status=%d\\nfingerprint=\\nerror=%s\\n' % (code, '' if code else 'connect failed'))
 sys.stdout.buffer.write(data)
 """
     with open(path, 'w') as f:
