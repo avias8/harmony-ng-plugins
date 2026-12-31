@@ -1,7 +1,7 @@
 {
   "id": "switchbot",
   "name": "SwitchBot",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "platform": "v4-time64",
   "min_harmony_version": "4.1.9",
   "author": "Harmony-NG Community",
@@ -65,7 +65,7 @@
       { "name": "Position", "keyCode": "PLUGIN:switchbot:Position", "kind": "slider", "stateField": "level", "range": [0, 100] },
       { "name": "PositionUp", "keyCode": "PLUGIN:switchbot:PositionUp" },
       { "name": "PositionDown", "keyCode": "PLUGIN:switchbot:PositionDown" },
-      { "name": "Mode", "keyCode": "PLUGIN:switchbot:Mode", "kind": "select", "stateField": "mode", "options": ["Default", "Performance", "QuietDrift"] },
+      { "name": "Mode", "keyCode": "PLUGIN:switchbot:Mode", "kind": "select", "stateField": "mode", "options": ["Default", "Standard", "QuietDrift"] },
       { "name": "PowerOn", "keyCode": "PLUGIN:switchbot:PowerOn" },
       { "name": "PowerOff", "keyCode": "PLUGIN:switchbot:PowerOff" }
     ],

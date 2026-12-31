@@ -459,6 +459,19 @@ def main():
               ('POST', '/v1.1/devices/%s/commands' % LEFT_ID,
                {'command': 'setPosition', 'parameter': '0,1,60', 'commandType': 'command'}) in sb.calls)
 
+        r = send_cmd('10', 'Mode', option='Standard')
+        check('Mode Standard ok', r is not None and r.get('ok') is True)
+        check('Mode Standard reported in state',
+              wait_for(lambda: (hub.latest_state('10') or {}).get('mode') == 'Standard', timeout=2.0) is not None)
+        r = send_cmd('10', 'Position', value=60)
+        check('Position 60 in Standard sends 0,0,40',
+              r is not None and r.get('ok') is True and
+              ('POST', '/v1.1/devices/%s/commands' % LEFT_ID,
+               {'command': 'setPosition', 'parameter': '0,0,40', 'commandType': 'command'}) in sb.calls)
+
+        r = send_cmd('10', 'Mode', option='QuietDrift')
+        check('Mode back to QuietDrift ok', r is not None and r.get('ok') is True)
+
         r = send_cmd('10', 'Open')
         check('Open in QuietDrift sends 0,1,0',
               r is not None and r.get('ok') is True and

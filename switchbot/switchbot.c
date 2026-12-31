@@ -243,7 +243,7 @@ static void mark_dirty(void) {
 }
 
 static const char *mode_name(sb_mode_t m) {
-    if (m == MODE_PERF) return "Performance";
+    if (m == MODE_PERF) return "Standard";
     if (m == MODE_QUIET) return "QuietDrift";
     return "Default";
 }
@@ -260,7 +260,7 @@ static int parse_mode(const char *s, sb_mode_t *out) {
         *out = MODE_DEFAULT;
         return 1;
     }
-    if (plg_streq(s, "0") || plg_streq(s, "performance") || plg_streq(s, "fast")) {
+    if (plg_streq(s, "0") || plg_streq(s, "standard") || plg_streq(s, "performance") || plg_streq(s, "fast")) {
         *out = MODE_PERF;
         return 1;
     }
@@ -1661,7 +1661,7 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
         sb_str(buf, "option", opt, sizeof(opt));
         sb_mode_t next = MODE_DEFAULT;
         if (!parse_mode(opt, &next)) {
-            send_reply(m->id, 0, "Mode must be Default, Performance, or QuietDrift");
+            send_reply(m->id, 0, "Mode must be Default, Standard, or QuietDrift");
             return;
         }
         d->mode = next;
