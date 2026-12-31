@@ -852,6 +852,17 @@ static void describe_error(int http_code, const char *body, char *out, size_t sz
     else snprintf(out, sz, "SwitchBot returned invalid response");
 }
 
+static int is_controllable_sb_type(const char *t) {
+    if (!t || !t[0]) return 1;
+    if (plg_prefix(t, "Hub") || plg_streq(t, "Remote") || contains_ci(t, "remote") ||
+        plg_prefix(t, "Keypad") || plg_prefix(t, "Meter") || plg_streq(t, "WoIOSensor") ||
+        contains_ci(t, "sensor") || plg_streq(t, "Water Detector") ||
+        contains_ci(t, "cam") || contains_ci(t, "doorbell")) {
+        return 0;
+    }
+    return 1;
+}
+
 /* record_mode: 0 none, 1 pairing (with Pick List items), 2 setup RPC */
 static void parse_catalog_devices(const char *resp, int record_mode) {
     const char *body = sb_val(resp, "body");
@@ -873,6 +884,12 @@ static void parse_catalog_devices(const char *resp, int record_mode) {
         }
         const char *label = name[0] ? name : id;
         const char *kind_label = dtype[0] ? dtype : "device";
+        if (!is_controllable_sb_type(dtype)) {
+            if (record_mode == 1) {
+                printf("[*] " ID ": skipped non-controllable %s [%s] = %s\n", label, kind_label, id);
+            }
+            continue;
+        }
         if (record_mode == 1) {
             printf("[*] " ID ": found %s [%s] = %s\n", label, kind_label, id);
             msg_append(s_pair_msg, sizeof(s_pair_msg), &s_pair_count, label, kind_label, id);
@@ -1250,7 +1267,13 @@ static void on_inventory_device(const char *dev_in, const char *cfg_in) {
     snprintf(dev, sizeof(dev), "{%s}", dev_in ? dev_in : "");
     snprintf(cfg, sizeof(cfg), "{%s}", cfg_in ? cfg_in : "");
     char pid[64], hid[64], src[24];
-    sb_str(dev, "pluginId", pid, sizeof(pid));
+    sb_str(dev, "plugin", pid, sizeof(pid));
+    if (!pid[0]) sb_str(dev, "pluginId", pid, sizeof(pid));
+    if (!pid[0]) {
+        char dtype[80];
+        sb_str(dev, "type", dtype, sizeof(dtype));
+        if (plg_prefix(dtype, "plugin:")) snprintf(pid, sizeof(pid), "%s", dtype + 7);
+    }
     if (strcmp(pid, ID) != 0) return;
     sb_str(dev, "id", hid, sizeof(hid));
     if (!hid[0]) return;

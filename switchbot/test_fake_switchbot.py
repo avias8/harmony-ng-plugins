@@ -170,6 +170,9 @@ class FakeSwitchBot:
                             {'deviceId': RIGHT_ID, 'deviceName': 'Right Curtain', 'deviceType': 'Curtain'},
                             {'deviceId': LOCK_ID, 'deviceName': 'Front Door', 'deviceType': 'Smart Lock'},
                             {'deviceId': TILT_ID, 'deviceName': 'Side Blind', 'deviceType': 'Blind Tilt'},
+                            {'deviceId': 'F5C9526B9599', 'deviceName': 'Hub Mini', 'deviceType': 'Hub Mini2'},
+                            {'deviceId': 'B0E9FEBD3FB9', 'deviceName': 'Theatre Remote', 'deviceType': 'Remote'},
+                            {'deviceId': 'B0E9FE5134DC', 'deviceName': 'Switchbot Universal Remote', 'deviceType': 'remote with screen'},
                         ],
                         'infraredRemoteList': [
                             {'deviceId': FAN_ID, 'deviceName': 'Theatre Fan', 'remoteType': 'Fan'},
@@ -377,29 +380,30 @@ def main():
               sr is not None and sr.get('ok') is True and RIGHT_ID in ((sr.get('data') or {}).get('message', '')))
 
         # Now populate Hub devices (extra devices omit token/secret and inherit saved auth).
+        # Uses real Hub /api/inventory key "plugin" (not "pluginId").
         hub.set_devices([
             {
-                'id': '10', 'name': 'Left Curtain', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'id': '10', 'name': 'Left Curtain', 'plugin': 'switchbot', 'stateSource': 'plugin',
                 'config': {'token': TOKEN, 'secret': SECRET, 'device_id': 'D4:8B:5F:84:E0:C2', 'poll_interval_s': 60},
             },
             {
-                'id': '11', 'name': 'Both Curtains', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'id': '11', 'name': 'Both Curtains', 'plugin': 'switchbot', 'stateSource': 'plugin',
                 'config': {'device_id': 'D4:8B:5F:84:E0:C2,AABBCCDDEEFF', 'poll_interval_s': 60},
             },
             {
-                'id': '12', 'name': 'Theatre Fan', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'id': '12', 'name': 'Theatre Fan', 'plugin': 'switchbot', 'stateSource': 'plugin',
                 'config': {'device_id': FAN_ID, 'poll_interval_s': 30},
             },
             {
-                'id': '13', 'name': 'Closed Scene', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'id': '13', 'name': 'Closed Scene', 'plugin': 'switchbot', 'stateSource': 'plugin',
                 'config': {'device_id': 'scene:' + SCENE_CLOSED, 'poll_interval_s': 30},
             },
             {
-                'id': '14', 'name': 'Front Door', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'id': '14', 'name': 'Front Door', 'plugin': 'switchbot', 'stateSource': 'plugin',
                 'config': {'device_id': LOCK_ID, 'allow_unlock': False, 'poll_interval_s': 60},
             },
             {
-                'id': '15', 'name': 'Inverted Curtain', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'id': '15', 'name': 'Inverted Curtain', 'plugin': 'switchbot', 'stateSource': 'plugin',
                 'config': {'device_id': RIGHT_ID, 'invert_position': True, 'position_step': 15, 'poll_interval_s': 60},
             },
         ])
@@ -418,6 +422,9 @@ def main():
         check('discover status includes valid Pick List items',
               {LEFT_ID, RIGHT_ID, FAN_ID, LOCK_ID, 'scene:' + SCENE_CLOSED, 'scene:' + SCENE_OPEN}.issubset(item_ids)
               and all(it.get('id') and it.get('label') and not any(c in it['id'] for c in ',;= \t\r\n') for it in items))
+        excluded_ids = {'F5C9526B9599', 'B0E9FEBD3FB9', 'B0E9FE5134DC'}
+        check('discover excludes hubs and remotes from Pick List and message',
+              not (excluded_ids & item_ids) and all(x not in msg for x in excluded_ids))
         check('discover status file fits under Hub 4096-byte limit',
               os.path.getsize(p.status_path) < 4096)
         check('auth file exists with 0600',

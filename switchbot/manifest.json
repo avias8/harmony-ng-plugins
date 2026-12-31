@@ -1,7 +1,7 @@
 {
   "id": "switchbot",
   "name": "SwitchBot",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "platform": "v4-time64",
   "min_harmony_version": "4.1.9",
   "author": "Harmony-NG Community",
