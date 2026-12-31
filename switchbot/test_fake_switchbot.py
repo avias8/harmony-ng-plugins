@@ -293,32 +293,7 @@ def main():
     sb = FakeSwitchBot()
     hub_sock = os.path.abspath('hub.sock')
     hub = FakeHub('hub.sock')
-    hub.set_devices([
-        {
-            'id': '10', 'name': 'Left Curtain', 'pluginId': 'switchbot', 'stateSource': 'plugin',
-            'config': {'token': TOKEN, 'secret': SECRET, 'device_id': 'D4:8B:5F:84:E0:C2', 'poll_interval_s': 60},
-        },
-        {
-            'id': '11', 'name': 'Both Curtains', 'pluginId': 'switchbot', 'stateSource': 'plugin',
-            'config': {'device_id': 'D4:8B:5F:84:E0:C2,AABBCCDDEEFF', 'poll_interval_s': 60},
-        },
-        {
-            'id': '12', 'name': 'Theatre Fan', 'pluginId': 'switchbot', 'stateSource': 'plugin',
-            'config': {'device_id': FAN_ID, 'poll_interval_s': 30},
-        },
-        {
-            'id': '13', 'name': 'Closed Scene', 'pluginId': 'switchbot', 'stateSource': 'plugin',
-            'config': {'device_id': 'scene:' + SCENE_CLOSED, 'poll_interval_s': 30},
-        },
-        {
-            'id': '14', 'name': 'Front Door', 'pluginId': 'switchbot', 'stateSource': 'plugin',
-            'config': {'device_id': LOCK_ID, 'allow_unlock': False, 'poll_interval_s': 60},
-        },
-        {
-            'id': '15', 'name': 'Inverted Curtain', 'pluginId': 'switchbot', 'stateSource': 'plugin',
-            'config': {'device_id': RIGHT_ID, 'invert_position': True, 'position_step': 15, 'poll_interval_s': 60},
-        },
-    ])
+    hub.set_devices([])
 
     p = Plugin(BIN, '.', 'switchbot', env_extra={'HARMONY_HUB_SOCKET': 'hub.sock'})
     req_counter = [0]
@@ -331,7 +306,84 @@ def main():
         return reply
 
     try:
-        # 1. Discovery + credential persistence (0600) + secret redaction.
+        # 0. Manifest schema check (slim 3 fields, Pick List, declarative setup page).
+        manifest = json.load(open(os.path.join(HERE, 'manifest.json'), encoding='utf-8'))
+        fields = manifest['device_definition']['config_fields']
+        check('manifest has 3 clean config_fields', [f['key'] for f in fields] == ['token', 'secret', 'device_id'])
+        check('device_id declares pairing pick list',
+              fields[2].get('picker', {}).get('source') == 'pairing')
+        check('manifest declares schema setup page',
+              manifest.get('setup', {}).get('mode') == 'schema' and
+              manifest['setup'].get('schema', {}).get('init_action') == 'status')
+
+        # 0b. Setup RPC: status before creds, failed connect leaves auth empty, trimmed connect saves & verifies.
+        def send_setup(action, params=None):
+            req_counter[0] += 1
+            rid = 's%d' % req_counter[0]
+            p.send('setup', action=action, request_id=rid, params=params or {})
+            return wait_for(lambda: hub.replies.get(rid), timeout=4.0)
+
+        auth_file = os.path.join(p.data, 'auth')
+        if os.path.exists(auth_file):
+            os.unlink(auth_file)
+        sr = send_setup('status')
+        check('setup status before creds ok',
+              sr is not None and sr.get('ok') is True and 'not connected' in (sr.get('data') or {}).get('message', '').lower())
+
+        sr = send_setup('connect', {'token': TOKEN, 'secret': 'wrong_secret'})
+        check('setup connect rejects bad secret and does not save auth',
+              sr is not None and sr.get('ok') is False and 'auth' in sr.get('reason', '').lower()
+              and not os.path.exists(auth_file))
+
+        sr = send_setup('connect', {'token': '  ' + TOKEN + '\n', 'secret': '\t' + SECRET + '  '})
+        sdata = (sr or {}).get('data') or {}
+        check('setup connect trims whitespace, verifies, saves auth, returns device_config',
+              sr is not None and sr.get('ok') is True and sdata.get('values') == {'token': '', 'secret': ''}
+              and 'device_config' in sdata and LEFT_ID in sdata.get('message', '')
+              and os.path.exists(auth_file) and stat.S_IMODE(os.stat(auth_file).st_mode) == 0o600
+              and open(auth_file).read() == TOKEN + '\n' + SECRET + '\n')
+        check('setup connect never leaks credentials',
+              TOKEN not in json.dumps(sr or {}) and SECRET not in json.dumps(sr or {}))
+
+        sr = send_setup('status')
+        check('setup status after creds reports connected without secrets',
+              sr is not None and sr.get('ok') is True and 'saved' in (sr.get('data') or {}).get('message', '').lower()
+              and TOKEN not in json.dumps(sr or {}) and SECRET not in json.dumps(sr or {}))
+
+        sr = send_setup('discover')
+        check('setup discover uses saved creds',
+              sr is not None and sr.get('ok') is True and RIGHT_ID in ((sr.get('data') or {}).get('message', '')))
+
+        # Now populate Hub devices (extra devices omit token/secret and inherit saved auth).
+        hub.set_devices([
+            {
+                'id': '10', 'name': 'Left Curtain', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'config': {'token': TOKEN, 'secret': SECRET, 'device_id': 'D4:8B:5F:84:E0:C2', 'poll_interval_s': 60},
+            },
+            {
+                'id': '11', 'name': 'Both Curtains', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'config': {'device_id': 'D4:8B:5F:84:E0:C2,AABBCCDDEEFF', 'poll_interval_s': 60},
+            },
+            {
+                'id': '12', 'name': 'Theatre Fan', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'config': {'device_id': FAN_ID, 'poll_interval_s': 30},
+            },
+            {
+                'id': '13', 'name': 'Closed Scene', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'config': {'device_id': 'scene:' + SCENE_CLOSED, 'poll_interval_s': 30},
+            },
+            {
+                'id': '14', 'name': 'Front Door', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'config': {'device_id': LOCK_ID, 'allow_unlock': False, 'poll_interval_s': 60},
+            },
+            {
+                'id': '15', 'name': 'Inverted Curtain', 'pluginId': 'switchbot', 'stateSource': 'plugin',
+                'config': {'device_id': RIGHT_ID, 'invert_position': True, 'position_step': 15, 'poll_interval_s': 60},
+            },
+        ])
+        p.send('config_changed', action='event', event='config_changed', files=['devices'])
+
+        # 1. Discovery (start_pair) + Pick List items + credential persistence (0600) + secret redaction.
         p.clear_status()
         p.send('Discover', action='start_pair', device_id='10', config={'token': TOKEN, 'secret': SECRET})
         st = p.status(timeout=5.0)
@@ -339,7 +391,13 @@ def main():
         msg = (st or {}).get('message', '')
         check('discover lists curtains, fan, lock, scenes',
               LEFT_ID in msg and RIGHT_ID in msg and FAN_ID in msg and LOCK_ID in msg and ('scene:' + SCENE_CLOSED) in msg)
-        auth_file = os.path.join(p.data, 'auth')
+        items = (st or {}).get('items') or []
+        item_ids = {it.get('id') for it in items}
+        check('discover status includes valid Pick List items',
+              {LEFT_ID, RIGHT_ID, FAN_ID, LOCK_ID, 'scene:' + SCENE_CLOSED, 'scene:' + SCENE_OPEN}.issubset(item_ids)
+              and all(it.get('id') and it.get('label') and not any(c in it['id'] for c in ',;= \t\r\n') for it in items))
+        check('discover status file fits under Hub 4096-byte limit',
+              os.path.getsize(p.status_path) < 4096)
         check('auth file exists with 0600',
               os.path.exists(auth_file) and stat.S_IMODE(os.stat(auth_file).st_mode) == 0o600)
         check('secrets never in status or log',

@@ -81,8 +81,20 @@ typedef enum {
     P_STATUS,
     P_CATALOG_DEVS,
     P_PAIR_DEVS,
-    P_PAIR_SCENES
+    P_PAIR_SCENES,
+    P_SETUP_DEVS,
+    P_SETUP_SCENES
 } fetch_purpose_t;
+
+#define MAX_PICK_ITEMS 32
+#define PAIR_STATUS_MAX 3900
+#define SETUP_MS 12000
+
+typedef struct {
+    char id[64];
+    char label[64];
+    char detail[96];
+} sb_pick_item_t;
 
 typedef struct {
     char sb_id[68];
@@ -192,10 +204,33 @@ static char s_pair_hub_id[64];
 static char s_pair_raw_ids[300];
 static char s_pair_tok[160];
 static char s_pair_sec[160];
-static char s_pair_msg[1400];
+static char s_pair_msg[1000];
 static int s_pair_curtains = 0;
 static char s_pair_first_curtain[68];
 static int s_pair_count = 0;
+static sb_pick_item_t s_pair_items[MAX_PICK_ITEMS];
+static int s_pair_nitems = 0;
+
+/* Setup RPC state */
+static int s_setup_active = 0;
+static uint64_t s_setup_until = 0;
+static char s_setup_req_id[64];
+static char s_setup_tok[160];
+static char s_setup_sec[160];
+static int s_setup_save_creds = 0;
+static int s_setup_clear_fields = 0;
+static char s_setup_msg[1200];
+static int s_setup_count = 0;
+
+static void trim_ws(char *s) {
+    if (!s) return;
+    size_t start = 0;
+    while (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n') start++;
+    size_t len = strlen(s + start);
+    if (start) memmove(s, s + start, len + 1);
+    while (len && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\r' || s[len - 1] == '\n'))
+        s[--len] = '\0';
+}
 
 static void due(uint64_t t) {
     if (t < s_due) s_due = t;
@@ -387,8 +422,14 @@ static void creds_load(void) {
     }
 }
 
-static void creds_save(const char *tok, const char *sec) {
-    if (!tok || !tok[0] || !sec || !sec[0]) return;
+static void creds_save(const char *tok_in, const char *sec_in) {
+    char tok[160], sec[160];
+    if (!tok_in || !sec_in) return;
+    snprintf(tok, sizeof(tok), "%s", tok_in);
+    snprintf(sec, sizeof(sec), "%s", sec_in);
+    trim_ws(tok);
+    trim_ws(sec);
+    if (!tok[0] || !sec[0]) return;
     if (strcmp(tok, s_acct_tok) == 0 && strcmp(sec, s_acct_sec) == 0) return;
     if (strpbrk(tok, "\r\n") || strpbrk(sec, "\r\n")) return;
     snprintf(s_acct_tok, sizeof(s_acct_tok), "%s", tok);
@@ -641,31 +682,89 @@ static void send_reply(const char *req_id, int ok, const char *reason) {
     plg_reply(s_sock, &m, ok, reason);
 }
 
+static void pick_item_add(const char *id, const char *label, const char *detail) {
+    if (s_pair_nitems >= MAX_PICK_ITEMS || !id || !id[0]) return;
+    if (strlen(id) >= sizeof(s_pair_items[0].id) || strpbrk(id, ",;= \t\r\n")) return;
+    sb_pick_item_t *it = &s_pair_items[s_pair_nitems++];
+    snprintf(it->id, sizeof(it->id), "%s", id);
+    snprintf(it->label, sizeof(it->label), "%s", label && label[0] ? label : id);
+    snprintf(it->detail, sizeof(it->detail), "%s", detail ? detail : "");
+}
+
 static void pair_finish(int ok, const char *msg, const char *config_json) {
-    static char esc[1600], text[2000];
+    static char esc[1200], text[PAIR_STATUS_MAX + 64];
     s_pair_active = 0;
     s_pair_until = 0;
     mkdir("/tmp/plugins", 0755);
     plg_json_escape(msg ? msg : "", esc, sizeof(esc));
-    snprintf(text, sizeof(text),
-             "{\"ok\": %s, \"action\": \"start_pair\", \"stage\": \"%s\", \"message\": \"%s\"%s%s%s}\n",
-             ok ? "true" : "false", ok ? "done" : "error", esc,
-             config_json && config_json[0] ? ", \"config\": {" : "",
-             config_json ? config_json : "",
-             config_json && config_json[0] ? "}" : "");
+    int pos = snprintf(text, sizeof(text),
+                       "{\"ok\": %s, \"action\": \"start_pair\", \"stage\": \"%s\", \"message\": \"%s\"",
+                       ok ? "true" : "false", ok ? "done" : "error", esc);
+    if (pos < 0) return;
+    if (config_json && config_json[0] && pos + (int)strlen(config_json) + 20 < PAIR_STATUS_MAX) {
+        pos += snprintf(text + pos, (size_t)(PAIR_STATUS_MAX - pos), ", \"config\": {%s}", config_json);
+    }
+    if (ok && s_pair_nitems > 0 && pos + 20 < PAIR_STATUS_MAX) {
+        pos += snprintf(text + pos, (size_t)(PAIR_STATUS_MAX - pos), ", \"items\": [");
+        int wrote = 0;
+        for (int i = 0; i < s_pair_nitems; i++) {
+            char eid[140], elab[140], edet[200], item_json[520];
+            plg_json_escape(s_pair_items[i].id, eid, sizeof(eid));
+            plg_json_escape(s_pair_items[i].label, elab, sizeof(elab));
+            plg_json_escape(s_pair_items[i].detail, edet, sizeof(edet));
+            int n = snprintf(item_json, sizeof(item_json),
+                             "%s{\"id\":\"%s\",\"label\":\"%s\",\"detail\":\"%s\"}",
+                             wrote ? "," : "", eid, elab, edet);
+            if (n <= 0 || pos + n + 8 >= PAIR_STATUS_MAX) break;
+            memcpy(text + pos, item_json, (size_t)n);
+            pos += n;
+            wrote++;
+        }
+        pos += snprintf(text + pos, (size_t)(sizeof(text) - (size_t)pos), "]");
+    }
+    snprintf(text + pos, (size_t)(sizeof(text) - (size_t)pos), "}\n");
     plg_write_file("/tmp/plugins/" ID ".status", text, 0644);
 }
 
-static void pair_append(const char *name, const char *type, const char *id) {
-    size_t len = strlen(s_pair_msg);
-    if (len + 4 >= sizeof(s_pair_msg)) return;
+static void msg_append(char *dst, size_t dst_sz, int *count, const char *name, const char *type, const char *id) {
+    size_t len = strlen(dst);
+    (*count)++;
+    if (len + 4 >= dst_sz) return;
     char line[180];
     int n = snprintf(line, sizeof(line), "%s%s [%s] = %s", len ? "; " : "", name, type, id);
     if (n <= 0) return;
-    if (len + (size_t)n + 1 < sizeof(s_pair_msg)) {
-        memcpy(s_pair_msg + len, line, (size_t)n + 1);
+    if (len + (size_t)n + 1 < dst_sz) {
+        memcpy(dst + len, line, (size_t)n + 1);
     }
-    s_pair_count++;
+}
+
+static void send_setup_reply(const char *req_id, int ok, const char *reason, const char *data_json) {
+    if (!req_id || !req_id[0]) return;
+    static char id_esc[140], rsn_esc[320], buf[4096];
+    plg_json_escape(req_id, id_esc, sizeof(id_esc));
+    plg_json_escape(reason ? reason : "", rsn_esc, sizeof(rsn_esc));
+    int pos = snprintf(buf, sizeof(buf), "{\"id\":\"%s\",\"ok\":%s", id_esc, ok ? "true" : "false");
+    if (pos < 0) return;
+    if (rsn_esc[0] && pos + (int)strlen(rsn_esc) + 16 < (int)sizeof(buf)) {
+        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, ",\"reason\":\"%s\"", rsn_esc);
+    }
+    if (data_json && data_json[0] && pos + (int)strlen(data_json) + 12 < (int)sizeof(buf)) {
+        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, ",\"data\":%s", data_json);
+    }
+    snprintf(buf + pos, sizeof(buf) - (size_t)pos, "}");
+    plg_hub_sendto(s_sock, buf);
+}
+
+static void setup_finish(int ok, const char *reason, const char *data_json) {
+    char rid[64];
+    snprintf(rid, sizeof(rid), "%s", s_setup_req_id);
+    s_setup_active = 0;
+    s_setup_until = 0;
+    s_setup_req_id[0] = '\0';
+    s_setup_tok[0] = s_setup_sec[0] = '\0';
+    s_setup_save_creds = 0;
+    s_setup_clear_fields = 0;
+    send_setup_reply(rid, ok, reason, data_json);
 }
 
 static void req_finish_if_done(int ridx) {
@@ -751,7 +850,8 @@ static void describe_error(int http_code, const char *body, char *out, size_t sz
     else snprintf(out, sz, "SwitchBot returned invalid response");
 }
 
-static void parse_catalog_devices(const char *resp, int record_pair) {
+/* record_mode: 0 none, 1 pairing (with Pick List items), 2 setup RPC */
+static void parse_catalog_devices(const char *resp, int record_mode) {
     const char *body = sb_val(resp, "body");
     if (!body) return;
     const char *list = sb_val(body, "deviceList");
@@ -769,18 +869,24 @@ static void parse_catalog_devices(const char *resp, int record_pair) {
             sb_kind_t k = kind_from_sb_type(dtype, 0, 0);
             if (k != KIND_UNKNOWN) s_sb[idx].kind = k;
         }
-        if (record_pair) {
-            printf("[*] " ID ": found %s [%s] = %s\n", name[0] ? name : id, dtype[0] ? dtype : "device", id);
-            pair_append(name[0] ? name : id, dtype[0] ? dtype : "device", id);
+        const char *label = name[0] ? name : id;
+        const char *kind_label = dtype[0] ? dtype : "device";
+        if (record_mode == 1) {
+            printf("[*] " ID ": found %s [%s] = %s\n", label, kind_label, id);
+            msg_append(s_pair_msg, sizeof(s_pair_msg), &s_pair_count, label, kind_label, id);
+            pick_item_add(id, label, kind_label);
             if (plg_streq(dtype, "Curtain") || plg_streq(dtype, "Curtain3") || plg_streq(dtype, "Curtain 3")) {
                 if (!s_pair_first_curtain[0]) snprintf(s_pair_first_curtain, sizeof(s_pair_first_curtain), "%s", id);
                 s_pair_curtains++;
             }
+        } else if (record_mode == 2) {
+            printf("[*] " ID ": setup found %s [%s] = %s\n", label, kind_label, id);
+            msg_append(s_setup_msg, sizeof(s_setup_msg), &s_setup_count, label, kind_label, id);
         }
     }
     const char *ir = sb_val(body, "infraredRemoteList");
     for (const char *o = sb_item(ir, NULL); o; o = sb_item(ir, o)) {
-        char id[68], name[64], dtype[40];
+        char id[68], name[64], dtype[40], detail[64];
         sb_str(o, "deviceId", id, sizeof(id));
         sb_text(o, "deviceName", name, sizeof(name));
         sb_text(o, "remoteType", dtype, sizeof(dtype));
@@ -792,15 +898,22 @@ static void parse_catalog_devices(const char *resp, int record_pair) {
             if (name[0]) snprintf(s_sb[idx].sb_name, sizeof(s_sb[idx].sb_name), "%s", name);
             snprintf(s_sb[idx].sb_type, sizeof(s_sb[idx].sb_type), "%s", dtype[0] ? dtype : "IR");
         }
-        if (record_pair) {
-            printf("[*] " ID ": found IR %s [%s] = %s\n", name[0] ? name : id, dtype[0] ? dtype : "IR", id);
-            pair_append(name[0] ? name : id, dtype[0] ? dtype : "IR", id);
+        const char *label = name[0] ? name : id;
+        const char *kind_label = dtype[0] ? dtype : "IR";
+        snprintf(detail, sizeof(detail), "%s (IR)", kind_label);
+        if (record_mode == 1) {
+            printf("[*] " ID ": found IR %s [%s] = %s\n", label, kind_label, id);
+            msg_append(s_pair_msg, sizeof(s_pair_msg), &s_pair_count, label, kind_label, id);
+            pick_item_add(id, label, detail);
+        } else if (record_mode == 2) {
+            printf("[*] " ID ": setup found IR %s [%s] = %s\n", label, kind_label, id);
+            msg_append(s_setup_msg, sizeof(s_setup_msg), &s_setup_count, label, kind_label, id);
         }
     }
     mark_dirty();
 }
 
-static void parse_catalog_scenes(const char *resp, int record_pair) {
+static void parse_catalog_scenes(const char *resp, int record_mode) {
     const char *arr = sb_val(resp, "body");
     for (const char *o = sb_item(arr, NULL); o; o = sb_item(arr, o)) {
         char id[68], name[64], scene_id[80];
@@ -814,17 +927,22 @@ static void parse_catalog_scenes(const char *resp, int record_pair) {
             if (name[0]) snprintf(s_sb[idx].sb_name, sizeof(s_sb[idx].sb_name), "%s", name);
             snprintf(s_sb[idx].sb_type, sizeof(s_sb[idx].sb_type), "Scene");
         }
-        if (record_pair) {
-            snprintf(scene_id, sizeof(scene_id), "scene:%s", id);
-            printf("[*] " ID ": found Scene %s = %s\n", name[0] ? name : id, scene_id);
-            pair_append(name[0] ? name : id, "Scene", scene_id);
+        const char *label = name[0] ? name : id;
+        snprintf(scene_id, sizeof(scene_id), "scene:%s", id);
+        if (record_mode == 1) {
+            printf("[*] " ID ": found Scene %s = %s\n", label, scene_id);
+            msg_append(s_pair_msg, sizeof(s_pair_msg), &s_pair_count, label, "Scene", scene_id);
+            pick_item_add(scene_id, label, "Scene");
+        } else if (record_mode == 2) {
+            printf("[*] " ID ": setup found Scene %s = %s\n", label, scene_id);
+            msg_append(s_setup_msg, sizeof(s_setup_msg), &s_setup_count, label, "Scene", scene_id);
         }
     }
 }
 
 static void finish_pair_success(void) {
     char cfg_json[128] = "";
-    char msg[1700];
+    char msg[1200];
     /* Ignore stale credentials in status output; only report hub discovery items. */
     if (s_pair_raw_ids[0] == '\0' && s_pair_curtains == 1 && s_pair_first_curtain[0]) {
         char esc[100];
@@ -835,12 +953,33 @@ static void finish_pair_success(void) {
         snprintf(msg, sizeof(msg), "No SwitchBot devices or scenes found on this account.");
     } else if (s_pair_curtains > 1) {
         snprintf(msg, sizeof(msg),
-                 "Found %d item(s). Comma-separate Curtain IDs to group them: %s",
+                 "Found %d item(s). Tick multiple curtains to group them: %s",
                  s_pair_count, s_pair_msg);
     } else {
         snprintf(msg, sizeof(msg), "Found %d item(s): %s", s_pair_count, s_pair_msg);
     }
     pair_finish(1, msg, cfg_json);
+}
+
+static void finish_setup_success(void) {
+    static char msg[1400], esc[1600], data[2048];
+    const char *prefix = s_setup_clear_fields ? "Connected! " : "";
+    if (s_setup_count == 0) {
+        snprintf(msg, sizeof(msg), "%sNo SwitchBot devices or scenes found on this account.", prefix);
+    } else {
+        snprintf(msg, sizeof(msg), "%sFound %d SwitchBot item(s): %s", prefix, s_setup_count, s_setup_msg);
+    }
+    plg_json_escape(msg, esc, sizeof(esc));
+    if (s_setup_clear_fields) {
+        snprintf(data, sizeof(data),
+                 "{\"message\":\"%s\",\"values\":{\"token\":\"\",\"secret\":\"\"},\"device_config\":{\"device_id\":\"\"}}",
+                 esc);
+    } else {
+        snprintf(data, sizeof(data),
+                 "{\"message\":\"%s\",\"device_config\":{\"device_id\":\"\"}}",
+                 esc);
+    }
+    setup_finish(1, NULL, data);
 }
 
 static int target_min_poll_s(const char *sb_id) {
@@ -1009,6 +1148,40 @@ static void on_fetch_done(const fetch_t *f, int http_code, const char *body) {
             printf("[-] " ID ": scenes list: %s\n", err);
         }
         if (s_pair_active) finish_pair_success();
+        return;
+    }
+    if (f->purpose == P_SETUP_DEVS) {
+        long sc = http_code == 200 ? sb_num(body, "statusCode", 0) : 0;
+        if (http_code != 200 || sc != 100) {
+            int rl = 0;
+            char err[160];
+            describe_error(http_code, body, err, sizeof(err), &rl);
+            if (rl) trigger_backoff(now);
+            if (s_setup_active) setup_finish(0, err, NULL);
+            return;
+        }
+        s_backoff_ms = QUOTA_BACKOFF_MS;
+        if (s_setup_save_creds) creds_save(s_setup_tok, s_setup_sec);
+        parse_catalog_devices(body, 2);
+        int slot = fetch_alloc();
+        if (slot < 0 || fetch_start(slot, P_SETUP_SCENES, s_setup_tok, s_setup_sec, "GET", "/v1.1/scenes", NULL,
+                                    -1, -1, -1, 0) != 0) {
+            if (s_setup_active) finish_setup_success();
+        }
+        return;
+    }
+    if (f->purpose == P_SETUP_SCENES) {
+        long sc = http_code == 200 ? sb_num(body, "statusCode", 0) : 0;
+        if (http_code == 200 && sc == 100) {
+            parse_catalog_scenes(body, 2);
+        } else {
+            int rl = 0;
+            char err[160];
+            describe_error(http_code, body, err, sizeof(err), &rl);
+            if (rl) trigger_backoff(now);
+            printf("[-] " ID ": setup scenes list: %s\n", err);
+        }
+        if (s_setup_active) finish_setup_success();
     }
 }
 
@@ -1091,6 +1264,8 @@ static void on_inventory_device(const char *dev_in, const char *cfg_in) {
     char tok[160], sec[160], raw_ids[300], kind_s[32], mode_s[32];
     sb_str(cfg, "token", tok, sizeof(tok));
     sb_str(cfg, "secret", sec, sizeof(sec));
+    trim_ws(tok);
+    trim_ws(sec);
     if (tok[0] && sec[0]) {
         snprintf(d->token, sizeof(d->token), "%s", tok);
         snprintf(d->secret, sizeof(d->secret), "%s", sec);
@@ -1347,6 +1522,8 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
     char tok[160], sec[160], raw_ids[300], kind_s[32], mode_s[32], opt[40];
     sb_str(cfg, "token", tok, sizeof(tok));
     sb_str(cfg, "secret", sec, sizeof(sec));
+    trim_ws(tok);
+    trim_ws(sec);
     if (tok[0] && sec[0]) creds_save(tok, sec);
 
     if (strcmp(m->action, "start_pair") == 0) {
@@ -1358,6 +1535,7 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
         s_pair_first_curtain[0] = '\0';
         s_pair_curtains = 0;
         s_pair_count = 0;
+        s_pair_nitems = 0;
         if (tok[0] && sec[0]) {
             snprintf(s_pair_tok, sizeof(s_pair_tok), "%s", tok);
             snprintf(s_pair_sec, sizeof(s_pair_sec), "%s", sec);
@@ -1366,7 +1544,7 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
             snprintf(s_pair_sec, sizeof(s_pair_sec), "%s", s_acct_sec);
         }
         if (!s_pair_tok[0] || !s_pair_sec[0]) {
-            pair_finish(0, "Enter your SwitchBot OpenAPI Token and Secret in device settings, save, then press Discover.", "");
+            pair_finish(0, "No SwitchBot credentials saved yet. Open Settings > Plugins > SwitchBot > Setup to save Token & Secret (or click Next > Create on this device with Token & Secret filled in, then pick devices in Device Settings).", "");
             return;
         }
         int slot = fetch_alloc();
@@ -1688,6 +1866,79 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
     if (want_pct >= 0) d->last_pct = want_pct;
 }
 
+static void handle_setup(const char *buf, const plg_msg_t *m) {
+    char req_id[64];
+    sb_str(buf, "request_id", req_id, sizeof(req_id));
+    if (!req_id[0]) return;
+    if (strcmp(m->action, "status") == 0) {
+        if (s_acct_tok[0] && s_acct_sec[0]) {
+            send_setup_reply(req_id, 1, NULL,
+                             "{\"message\":\"SwitchBot credentials are saved. Click Refresh Devices to check your account, or enter new values and click Save & Discover.\"}");
+        } else {
+            send_setup_reply(req_id, 1, NULL,
+                             "{\"message\":\"Not connected yet. Paste your OpenAPI Token and Secret and click Save & Discover.\"}");
+        }
+        return;
+    }
+    if (strcmp(m->action, "connect") != 0 && strcmp(m->action, "discover") != 0) {
+        send_setup_reply(req_id, 0, "Unsupported setup action", NULL);
+        return;
+    }
+    if (s_setup_active) {
+        send_setup_reply(req_id, 0, "Another SwitchBot setup request is still running", NULL);
+        return;
+    }
+    const char *params = sb_val(buf, "params");
+    char tok[160] = "", sec[160] = "";
+    int save_creds = 0;
+    int clear_fields = 0;
+    if (strcmp(m->action, "connect") == 0) {
+        sb_str(params, "token", tok, sizeof(tok));
+        sb_str(params, "secret", sec, sizeof(sec));
+        trim_ws(tok);
+        trim_ws(sec);
+        if (!tok[0] && !sec[0]) {
+            if (!s_acct_tok[0] || !s_acct_sec[0]) {
+                send_setup_reply(req_id, 0, "Enter both your SwitchBot OpenAPI Token and Secret.", NULL);
+                return;
+            }
+            snprintf(tok, sizeof(tok), "%s", s_acct_tok);
+            snprintf(sec, sizeof(sec), "%s", s_acct_sec);
+        } else if (!tok[0] || !sec[0]) {
+            send_setup_reply(req_id, 0, "Enter both your SwitchBot OpenAPI Token and Secret.", NULL);
+            return;
+        } else {
+            save_creds = 1;
+            clear_fields = 1;
+        }
+    } else {
+        if (!s_acct_tok[0] || !s_acct_sec[0]) {
+            send_setup_reply(req_id, 0, "No SwitchBot credentials saved yet. Enter Token and Secret and click Save & Discover.", NULL);
+            return;
+        }
+        snprintf(tok, sizeof(tok), "%s", s_acct_tok);
+        snprintf(sec, sizeof(sec), "%s", s_acct_sec);
+    }
+    int slot = fetch_alloc();
+    if (slot < 0) {
+        send_setup_reply(req_id, 0, "SwitchBot plugin is busy; try again in a moment.", NULL);
+        return;
+    }
+    s_setup_active = 1;
+    s_setup_until = plg_mono_ms() + SETUP_MS;
+    snprintf(s_setup_req_id, sizeof(s_setup_req_id), "%s", req_id);
+    snprintf(s_setup_tok, sizeof(s_setup_tok), "%s", tok);
+    snprintf(s_setup_sec, sizeof(s_setup_sec), "%s", sec);
+    s_setup_save_creds = save_creds;
+    s_setup_clear_fields = clear_fields;
+    s_setup_msg[0] = '\0';
+    s_setup_count = 0;
+    if (fetch_start(slot, P_SETUP_DEVS, s_setup_tok, s_setup_sec, "GET", "/v1.1/devices", NULL,
+                    -1, -1, -1, 0) != 0) {
+        setup_finish(0, "Could not start hub_fetch for SwitchBot setup.", NULL);
+    }
+}
+
 static void handle_datagram(const char *buf) {
     char event[32];
     if (plg_event(buf, event, sizeof(event))) {
@@ -1697,6 +1948,10 @@ static void handle_datagram(const char *buf) {
     }
     plg_msg_t m;
     plg_parse(buf, &m);
+    if (strcmp(m.command, "setup") == 0) {
+        handle_setup(buf, &m);
+        return;
+    }
     handle_command(buf, &m);
 }
 
@@ -1727,6 +1982,9 @@ int main(int argc, char **argv) {
         }
         if (s_pair_active && now >= s_pair_until) {
             pair_finish(0, "SwitchBot discovery timed out.", "");
+        }
+        if (s_setup_active && now >= s_setup_until) {
+            setup_finish(0, "SwitchBot setup request timed out.", NULL);
         }
         for (int i = 0; i < MAX_REQS; i++) {
             if (s_reqs[i].used && now >= s_reqs[i].deadline_ms) {

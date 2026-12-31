@@ -4,7 +4,7 @@ Controls SwitchBot devices over the SwitchBot Cloud OpenAPI v1.1 (no Home Assist
 - **Curtains** (Curtain, Curtain 3) and **Roller Shades**: `0–100%` open slider, `Open`, `Close`,
   `Pause`, `PositionUp` / `PositionDown`, presets (`Position25` / `Position50` / `Position75`),
   `QuietOpen` / `QuietClose`, `FastOpen` / `FastClose`, and `Mode` (`Default`, `Performance`,
-  `QuietDrift`). Supports grouping multiple curtains on one Hub device via comma-separated IDs.
+  `QuietDrift`). Supports grouping multiple curtains on one Hub device by ticking multiple items.
 - **Blind Tilt**: `fullyOpen`, `closeDown`, and `setPosition`.
 - **Hub IR appliances** (e.g., fans): `PowerOn`, `PowerOff`, `FanLow`, `FanMedium`, `FanHigh`,
   `FanSwing`, plus `Ir:<command>` and `Custom:<command>`.
@@ -12,33 +12,38 @@ Controls SwitchBot devices over the SwitchBot Cloud OpenAPI v1.1 (no Home Assist
 - **Locks & Switches**: `Lock`, opt-in `Unlock` (`allow_unlock`), `PowerOn`, `PowerOff`, `Toggle`.
 
 Uses the Hub's `hub_fetch` TLS client (verified against `/data/harmony/cacert.pem`) and shared
-`libbearssl.so.0` for HMAC-SHA256 v1.1 signing. Credentials are stored with mode `0600` under
-`/data/harmony/plugin-data/switchbot/auth` and never written to logs.
+`libbearssl.so.0` for HMAC-SHA256 v1.1 signing. Credentials are trimmed of stray whitespace,
+stored with mode `0600` under `/data/harmony/plugin-data/switchbot/auth`, and never written to logs.
 
-## Setup
+## Setup (2 steps)
 
-1. In the SwitchBot mobile app: **Profile > Preferences > About > tap App Version 10 times >
-   Developer Options** to copy your **OpenAPI Token** and **Secret**.
-2. In Harmony-NG: **Device Studio > Add Device > SwitchBot Device**.
-3. Paste `token` and `secret`, save, then click **Discover** to list all devices, Hub IR
-   appliances, and scenes with their IDs.
-4. Set `device_id` (a single ID, a BLE MAC like `D4:8B:5F:84:E0:C2`, comma-separated IDs for a
-   grouped curtain such as `id1,id2`, or `scene:<sceneId>`). Extra SwitchBot devices can leave
-   `token` and `secret` blank once saved.
-5. Set **State source** to the plugin (`"stateSource": "plugin"`) to report live position, mode,
+1. Get your **OpenAPI Token** and **Secret** in the SwitchBot app: **Profile > Preferences > About >
+   tap App Version 10 times > Developer Options**.
+2. Save credentials once:
+   - **On WebUIs with plugin Setup pages:** open **Settings > Plugins > SwitchBot > Setup**, paste
+     your Token and Secret, and click **Save & Discover**. It verifies them live before saving, then
+     shows **Add device**.
+   - **On older WebUIs (without the Setup link):** create your first **SwitchBot Device** with
+     `token` and `secret` filled in (leave `device_id` blank), finish creating it, then open its
+     **Device Settings** and click **Choose SwitchBot devices** to tick your curtains, IR fan, or
+     scenes. Tick multiple curtains together to control them as one group. Any additional SwitchBot
+     devices can leave `token` and `secret` blank.
+3. Set **State source** to the plugin (`"stateSource": "plugin"`) to report live position, mode,
    availability, and lock/switch power to the Hub and touchscreen remotes.
 
-| Field | Default | Description |
-|---|---|---|
-| `token` | | SwitchBot OpenAPI Token (optional on extra devices once saved) |
-| `secret` | | SwitchBot OpenAPI Secret (optional on extra devices once saved) |
-| `device_id` | | SwitchBot device ID / BLE MAC, comma-separated IDs for groups, or `scene:<id>` |
-| `device_kind` | `auto` | `auto`, `curtain`, `blind_tilt`, `roller_shade`, `ir`, `scene`, `lock`, or `switch` |
-| `mode` | `ff` | `ff` (`Default`), `0` (`Performance`), or `1` (`QuietDrift`) |
-| `position_step` | `10` | Percent step (1–100) for `PositionUp` / `PositionDown` |
-| `invert_position` | `false` | Flip `0=closed / 100=open` mapping if a track is calibrated reversed |
-| `poll_interval_s` | `180` | Idle status poll interval in seconds (30–3600; 0 disables polling) |
-| `allow_unlock` | `false` | Enable `Unlock` (and lock `PowerOff`/`Close`) on SwitchBot Locks |
+## Device Settings
+
+Only 3 fields are shown in the UI:
+
+| Field | Description |
+|---|---|
+| `token` | SwitchBot OpenAPI Token (only needed once) |
+| `secret` | SwitchBot OpenAPI Secret (only needed once) |
+| `device_id` | SwitchBot device ID(s) or `scene:<id>`. Use **Choose SwitchBot devices** to tick one or more items (comma-separated when grouped) |
+
+Optional advanced keys (`device_kind`, `mode`, `position_step`, `invert_position`,
+`poll_interval_s`, `allow_unlock`) remain honored if set via API or config backup, with sensible
+defaults (`auto`, `ff`, `10`, `false`, `180`, `false`).
 
 ## Commands
 

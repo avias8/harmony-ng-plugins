@@ -1,7 +1,7 @@
 {
   "id": "switchbot",
   "name": "SwitchBot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "platform": "v4-time64",
   "min_harmony_version": "4.1.9",
   "author": "avias8",
@@ -11,29 +11,52 @@
   "entrypoint": "bin/switchbot",
   "requires_libs": ["libbearssl.so.0"],
   "files": ["manifest.json", "bin/switchbot"],
+  "setup": {
+    "mode": "schema",
+    "title": "SwitchBot Account",
+    "schema": {
+      "version": 1,
+      "title": "Connect SwitchBot Account",
+      "description": "Save your SwitchBot OpenAPI Token and Secret once (SwitchBot app > Profile > Preferences > About > tap App Version 10 times > Developer Options). All SwitchBot devices share these credentials.",
+      "init_action": "status",
+      "sections": [
+        {
+          "title": "Credentials",
+          "fields": [
+            { "key": "token", "label": "OpenAPI Token", "type": "text", "placeholder": "Paste your OpenAPI token" },
+            { "key": "secret", "label": "OpenAPI Secret", "type": "password", "placeholder": "Paste your OpenAPI secret" }
+          ],
+          "actions": [
+            { "id": "connect", "label": "Save & Discover", "primary": true },
+            { "id": "discover", "label": "Refresh Devices" }
+          ]
+        }
+      ]
+    }
+  },
   "pairing": {
     "supported": true,
     "type": "listen",
     "requires_host": false,
     "timeout_s": 30,
-    "title": "Discover SwitchBot devices",
+    "title": "Choose SwitchBot devices",
     "button_label": "Discover",
-    "description": "Queries SwitchBot Cloud API v1.1 and lists your devices, Hub IR appliances, and scenes with their IDs.",
-    "instructions": "Enter your SwitchBot OpenAPI Token and Secret (SwitchBot app > Profile > Preferences > About > tap App Version 10 times > Developer Options), save, then press Discover."
+    "description": "Lists your SwitchBot devices, Hub IR appliances, and scenes using your saved credentials.",
+    "instructions": "Save your OpenAPI Token and Secret first (Settings > Plugins > SwitchBot > Setup, or create your first SwitchBot device with Token & Secret filled in), then choose devices."
   },
   "device_definition": {
     "device_type": "switchbot",
     "display_name": "SwitchBot Device",
     "config_fields": [
-      { "key": "token", "label": "OpenAPI Token (leave blank on extra devices once saved)", "type": "string", "placeholder": "From SwitchBot Developer Options" },
-      { "key": "secret", "label": "OpenAPI Secret (leave blank on extra devices once saved)", "type": "password" },
-      { "key": "device_id", "label": "Device ID / BLE MAC (comma-separated for curtain groups, or scene:<id>)", "type": "string", "placeholder": "D48B5F84E0C2 or id1,id2 or scene:<id>" },
-      { "key": "device_kind", "label": "Device kind override (auto detects via SwitchBot API)", "type": "string", "default": "auto", "placeholder": "auto, curtain, blind_tilt, roller_shade, ir, scene, lock, switch" },
-      { "key": "mode", "label": "Curtain speed mode", "type": "string", "default": "ff", "placeholder": "ff (Default), 0 (Performance), 1 (QuietDrift)" },
-      { "key": "position_step", "label": "Percent step for PositionUp / PositionDown", "type": "number", "default": 10 },
-      { "key": "invert_position", "label": "Invert 0=closed / 100=open mapping", "type": "boolean", "default": false },
-      { "key": "poll_interval_s", "label": "Idle status poll interval in seconds (30-3600, 0 disables)", "type": "number", "default": 180 },
-      { "key": "allow_unlock", "label": "Allow Unlock command on SwitchBot Locks", "type": "boolean", "default": false }
+      { "key": "token", "label": "OpenAPI Token (needed once)", "type": "string", "placeholder": "SwitchBot app > Profile > Preferences > About (tap version 10x) > Developer Options" },
+      { "key": "secret", "label": "OpenAPI Secret (needed once)", "type": "password" },
+      {
+        "key": "device_id",
+        "label": "SwitchBot device(s)",
+        "type": "string",
+        "placeholder": "Click Choose SwitchBot devices (tick multiple curtains to group)",
+        "picker": { "source": "pairing", "button": "Choose SwitchBot devices" }
+      }
     ],
     "default_commands": [
       { "name": "Open", "keyCode": "PLUGIN:switchbot:Open" },
