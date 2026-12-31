@@ -28,8 +28,8 @@
             { "key": "key", "label": "Local Key (optional)", "type": "password", "placeholder": "Auto-filled on sign-in, or paste manually for offline use" }
           ],
           "actions": [
-            { "id": "connect", "label": "Sign In & Discover", "primary": true },
-            { "id": "discover", "label": "Refresh Local Devices" }
+            { "id": "connect", "label": "Sign In", "primary": true },
+            { "id": "discover", "label": "Refresh Devices" }
           ]
         }
       ]
@@ -43,15 +43,12 @@
     "title": "Choose Meross devices",
     "button_label": "Discover",
     "description": "Fetches your Meross local key once (if email & password are given) and discovers Meross lights and plugs over local LAN mDNS.",
-    "instructions": "Enter your Meross email and password once above, then tap Choose Meross devices (or paste your local key and optional IP address for offline setup). Your password is never saved; all runtime control is 100% local."
+    "instructions": "Sign in above first, then tap Choose Meross devices (or enter a manual IP address below for offline setup)."
   },
   "device_definition": {
     "device_type": "meross",
     "display_name": "Meross Device",
     "config_fields": [
-      { "key": "email", "label": "Meross Email", "type": "string", "placeholder": "Needed once — password is never saved" },
-      { "key": "password", "label": "Meross Password", "type": "password", "placeholder": "Needed once — used only to fetch your local LAN key" },
-      { "key": "key", "label": "Local Key (optional)", "type": "password", "placeholder": "Auto-filled on sign-in, or paste manually for offline use" },
       {
         "key": "device_id",
         "label": "Meross device(s)",
