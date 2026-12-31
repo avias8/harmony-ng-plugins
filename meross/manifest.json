@@ -16,16 +16,17 @@
     "title": "Meross Account",
     "schema": {
       "version": 1,
-      "title": "Meross Local Setup",
-      "description": "Sign in once to fetch your Meross local LAN signing key and device list. Your email, password, and cloud token are discarded immediately. Runtime control and polling stay 100% on your local network.",
+      "title": "Meross Account",
+      "domain": "meross.com",
+      "description": "Sign in once to fetch your Meross local LAN signing key and device names. Signing in again pulls renamed devices from the Meross app; Refresh Devices rescans local mDNS. Your email, password, and cloud token are discarded immediately.",
       "init_action": "status",
       "sections": [
         {
           "title": "Meross Account (One-Time Setup)",
           "fields": [
-            { "key": "email", "label": "Meross Email", "type": "text", "placeholder": "you@example.com (never saved)" },
-            { "key": "password", "label": "Meross Password", "type": "password", "placeholder": "Used once to fetch your local key (never saved)" },
-            { "key": "key", "label": "Local Key (optional)", "type": "password", "placeholder": "Auto-filled on sign-in, or paste manually for offline use" }
+            { "key": "email", "label": "Meross Email", "type": "email", "autocomplete": "username", "placeholder": "you@example.com (never saved)" },
+            { "key": "password", "label": "Meross Password", "type": "password", "autocomplete": "current-password", "placeholder": "Used once to fetch your local key (never saved)" },
+            { "key": "key", "label": "Local Key (optional)", "type": "password", "autocomplete": "off", "placeholder": "Auto-filled on sign-in, or paste manually for offline use" }
           ],
           "actions": [
             { "id": "connect", "label": "Sign In", "primary": true },
