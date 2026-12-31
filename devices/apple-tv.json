@@ -6,7 +6,7 @@
   "model": "Apple TV HD / 4K (tvOS 13 and later)",
   "category": "media",
   "icon": "tv",
-  "description": "Apple TV HD and 4K over the network with the apple-tv Companion Link plugin (PIN pairing, remote holds, apps, power, Wake-on-LAN).",
+  "description": "Apple TV HD and 4K in one unified device: Companion Link plugin (PIN pairing, apps, power, Wake-on-LAN, Now Playing) plus Bluetooth HID keyboard host for live keyboard typing.",
   "transports": {
     "plugin": {
       "label": "apple-tv plugin (Companion Link: keys, apps, power, Wake-on-LAN)",
@@ -19,12 +19,16 @@
       },
       "default_commands": true
     },
+    "bt": {
+      "label": "Bluetooth HID Keyboard (enables live keyboard typing across activities)",
+      "default": true
+    },
     "ir": {
       "label": "Infrared (Apple Remote fallback, learn or add codes later)"
     }
   },
   "setup": {
-    "message": "Give your Apple TV a fixed IP address or hostname on the same LAN as the Hub. Leave Companion Port at 0 for automatic mDNS port discovery, then wake the Apple TV and press Pair with Apple TV to enter the 4-digit PIN shown on screen.",
+    "message": "Step 1 (Companion Link): Give your Apple TV a fixed IP address or hostname on the same LAN as the Hub, leave Companion Port at 0 for mDNS auto-discovery, wake the Apple TV, and press Pair with Apple TV to enter the 4-digit PIN shown on screen (enables apps, power, Wake-on-LAN, and Now Playing). Step 2 (optional Bluetooth Keyboard host): To type directly from a paired Bluetooth keyboard in this activity, open Settings > Bluetooth, start pairing for this same unified Apple TV device, and on the Apple TV select Harmony Keyboard under Settings > Remotes and Devices > Bluetooth.",
     "fields": [
       {
         "key": "host",
