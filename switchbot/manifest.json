@@ -27,7 +27,7 @@
             { "key": "secret", "label": "OpenAPI Secret", "type": "password", "placeholder": "Paste your OpenAPI secret" }
           ],
           "actions": [
-            { "id": "connect", "label": "Save & Discover", "primary": true },
+            { "id": "connect", "label": "Save & Sign In", "primary": true },
             { "id": "discover", "label": "Refresh Devices" }
           ]
         }
@@ -42,14 +42,12 @@
     "title": "Choose SwitchBot devices",
     "button_label": "Discover",
     "description": "Lists your SwitchBot devices, Hub IR appliances, and scenes using your saved credentials.",
-    "instructions": "Paste your SwitchBot OpenAPI Token and Secret above, then tap Choose SwitchBot devices. Once verified, they are saved and shared across all SwitchBot devices."
+    "instructions": "Save your SwitchBot OpenAPI Token and Secret above first, then tap Choose SwitchBot devices."
   },
   "device_definition": {
     "device_type": "switchbot",
     "display_name": "SwitchBot Device",
     "config_fields": [
-      { "key": "token", "label": "OpenAPI Token", "type": "string", "placeholder": "Needed once — SwitchBot app > Profile > Preferences > About (tap version 10x)" },
-      { "key": "secret", "label": "OpenAPI Secret", "type": "password", "placeholder": "Needed once — saved automatically when you choose devices" },
       {
         "key": "device_id",
         "label": "SwitchBot device(s)",
