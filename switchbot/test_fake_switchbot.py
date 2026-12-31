@@ -335,6 +335,28 @@ def main():
               sr is not None and sr.get('ok') is False and 'auth' in sr.get('reason', '').lower()
               and not os.path.exists(auth_file))
 
+        p.clear_status()
+        p.send('DiscoverBad', action='start_pair', device_id='10', config={'token': TOKEN, 'secret': 'wrong_secret'})
+        st_bad = p.status(timeout=5.0)
+        check('start_pair rejects bad secret (401) and does not save auth',
+              st_bad is not None and st_bad.get('ok') is False and st_bad.get('stage') == 'error'
+              and 'rejected' in st_bad.get('message', '').lower() and not os.path.exists(auth_file))
+
+        p.clear_status()
+        p.send('DiscoverValid', action='start_pair', device_id='10', config={'token': TOKEN, 'secret': SECRET})
+        st_ok = p.status(timeout=5.0)
+        check('start_pair with valid config verifies, returns items, and saves auth 0600',
+              st_ok is not None and st_ok.get('ok') is True and st_ok.get('stage') == 'done'
+              and bool(st_ok.get('items')) and os.path.exists(auth_file)
+              and stat.S_IMODE(os.stat(auth_file).st_mode) == 0o600)
+
+        p.clear_status()
+        p.send('DiscoverSaved', action='start_pair', device_id='10')
+        st_saved = p.status(timeout=5.0)
+        check('start_pair without config reuses saved auth',
+              st_saved is not None and st_saved.get('ok') is True and st_saved.get('stage') == 'done'
+              and bool(st_saved.get('items')))
+
         sr = send_setup('connect', {'token': '  ' + TOKEN + '\n', 'secret': '\t' + SECRET + '  '})
         sdata = (sr or {}).get('data') or {}
         check('setup connect trims whitespace, verifies, saves auth, returns device_config',

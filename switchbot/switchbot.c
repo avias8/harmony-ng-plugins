@@ -204,6 +204,7 @@ static char s_pair_hub_id[64];
 static char s_pair_raw_ids[300];
 static char s_pair_tok[160];
 static char s_pair_sec[160];
+static int s_pair_save_creds = 0;
 static char s_pair_msg[1000];
 static int s_pair_curtains = 0;
 static char s_pair_first_curtain[68];
@@ -695,6 +696,7 @@ static void pair_finish(int ok, const char *msg, const char *config_json) {
     static char esc[1200], text[PAIR_STATUS_MAX + 64];
     s_pair_active = 0;
     s_pair_until = 0;
+    s_pair_save_creds = 0;
     mkdir("/tmp/plugins", 0755);
     plg_json_escape(msg ? msg : "", esc, sizeof(esc));
     int pos = snprintf(text, sizeof(text),
@@ -1122,12 +1124,23 @@ static void on_fetch_done(const fetch_t *f, int http_code, const char *body) {
         if (http_code != 200 || sc != 100) {
             int rl = 0;
             char err[160];
-            describe_error(http_code, body, err, sizeof(err), &rl);
-            if (rl) trigger_backoff(now);
+            s_pair_save_creds = 0;
+            if (http_code == 401 || http_code == 403) {
+                snprintf(err, sizeof(err),
+                         "SwitchBot rejected your OpenAPI Token or Secret (HTTP %d). Check them and try again.",
+                         http_code);
+            } else {
+                describe_error(http_code, body, err, sizeof(err), &rl);
+                if (rl) trigger_backoff(now);
+            }
             if (s_pair_active) pair_finish(0, err, "");
             return;
         }
         s_backoff_ms = QUOTA_BACKOFF_MS;
+        if (s_pair_save_creds) {
+            creds_save(s_pair_tok, s_pair_sec);
+            s_pair_save_creds = 0;
+        }
         parse_catalog_devices(body, 1);
         int slot = fetch_alloc();
         if (slot < 0 || fetch_start(slot, P_PAIR_SCENES, s_pair_tok, s_pair_sec, "GET", "/v1.1/scenes", NULL,
@@ -1524,13 +1537,13 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
     sb_str(cfg, "secret", sec, sizeof(sec));
     trim_ws(tok);
     trim_ws(sec);
-    if (tok[0] && sec[0]) creds_save(tok, sec);
 
     if (strcmp(m->action, "start_pair") == 0) {
         sb_str(cfg, "device_id", raw_ids, sizeof(raw_ids));
         snprintf(s_pair_hub_id, sizeof(s_pair_hub_id), "%s", m->device_id);
         snprintf(s_pair_raw_ids, sizeof(s_pair_raw_ids), "%s", raw_ids);
         s_pair_tok[0] = s_pair_sec[0] = '\0';
+        s_pair_save_creds = 0;
         s_pair_msg[0] = '\0';
         s_pair_first_curtain[0] = '\0';
         s_pair_curtains = 0;
@@ -1539,12 +1552,13 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
         if (tok[0] && sec[0]) {
             snprintf(s_pair_tok, sizeof(s_pair_tok), "%s", tok);
             snprintf(s_pair_sec, sizeof(s_pair_sec), "%s", sec);
+            s_pair_save_creds = 1;
         } else if (s_acct_tok[0] && s_acct_sec[0]) {
             snprintf(s_pair_tok, sizeof(s_pair_tok), "%s", s_acct_tok);
             snprintf(s_pair_sec, sizeof(s_pair_sec), "%s", s_acct_sec);
         }
         if (!s_pair_tok[0] || !s_pair_sec[0]) {
-            pair_finish(0, "No SwitchBot credentials saved yet. Open Settings > Plugins > SwitchBot > Setup to save Token & Secret (or click Next > Create on this device with Token & Secret filled in, then pick devices in Device Settings).", "");
+            pair_finish(0, "No SwitchBot credentials saved yet. Paste your OpenAPI Token and Secret above and tap Choose SwitchBot devices (or open Settings > Plugins > SwitchBot > Setup).", "");
             return;
         }
         int slot = fetch_alloc();
@@ -1562,6 +1576,9 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
     }
     if (strcmp(m->action, "finish_pair") == 0) {
         return;
+    }
+    if (tok[0] && sec[0] && (!s_acct_tok[0] || !s_acct_sec[0])) {
+        creds_save(tok, sec);
     }
 
     const char *cmd = m->command;

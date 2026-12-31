@@ -1,10 +1,10 @@
 {
   "id": "switchbot",
   "name": "SwitchBot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "platform": "v4-time64",
   "min_harmony_version": "4.1.9",
-  "author": "avias8",
+  "author": "Harmony-NG Community",
   "description": "Control SwitchBot Curtains (0-100% slider, QuietDrift/Performance mode, grouping), Roller Shades, Blind Tilt, Hub IR appliances, Scenes, and Locks over SwitchBot Cloud API v1.1.",
   "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/switchbot",
   "events": ["config_changed"],
@@ -42,19 +42,19 @@
     "title": "Choose SwitchBot devices",
     "button_label": "Discover",
     "description": "Lists your SwitchBot devices, Hub IR appliances, and scenes using your saved credentials.",
-    "instructions": "Save your OpenAPI Token and Secret first (Settings > Plugins > SwitchBot > Setup, or create your first SwitchBot device with Token & Secret filled in), then choose devices."
+    "instructions": "Paste your SwitchBot OpenAPI Token and Secret above, then tap Choose SwitchBot devices. Once verified, they are saved and shared across all SwitchBot devices."
   },
   "device_definition": {
     "device_type": "switchbot",
     "display_name": "SwitchBot Device",
     "config_fields": [
-      { "key": "token", "label": "OpenAPI Token (needed once)", "type": "string", "placeholder": "SwitchBot app > Profile > Preferences > About (tap version 10x) > Developer Options" },
-      { "key": "secret", "label": "OpenAPI Secret (needed once)", "type": "password" },
+      { "key": "token", "label": "OpenAPI Token", "type": "string", "placeholder": "Needed once — SwitchBot app > Profile > Preferences > About (tap version 10x)" },
+      { "key": "secret", "label": "OpenAPI Secret", "type": "password", "placeholder": "Needed once — saved automatically when you choose devices" },
       {
         "key": "device_id",
         "label": "SwitchBot device(s)",
         "type": "string",
-        "placeholder": "Click Choose SwitchBot devices (tick multiple curtains to group)",
+        "placeholder": "Tap Choose SwitchBot devices (tick multiple curtains to group)",
         "picker": { "source": "pairing", "button": "Choose SwitchBot devices" }
       }
     ],
