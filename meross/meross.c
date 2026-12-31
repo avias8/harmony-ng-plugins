@@ -289,6 +289,15 @@ static void mr_zero(void *p, size_t n) {
     while (n--) *v++ = 0;
 }
 
+static void copy_str(char *dst, size_t dst_sz, const char *src) {
+    if (!dst || !dst_sz) return;
+    if (!src) { dst[0] = '\0'; return; }
+    size_t n = strlen(src);
+    if (n >= dst_sz) n = dst_sz - 1;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 static void trim_ws(char *s) {
     if (!s) return;
     size_t start = 0;
@@ -628,7 +637,7 @@ static void send_reply(const char *req_id, int ok, const char *reason) {
     if (!req_id || !req_id[0]) return;
     plg_msg_t m;
     memset(&m, 0, sizeof(m));
-    snprintf(m.id, sizeof(m.id), "%s", req_id);
+    copy_str(m.id, sizeof(m.id), req_id);
     plg_reply(s_sock, &m, ok, reason);
 }
 
@@ -826,7 +835,7 @@ static mdns_entry_t *mdns_get_by_instance(const char *inst) {
     if (s_nmdns >= MAX_MDNS) return NULL;
     mdns_entry_t *e = &s_mdns[s_nmdns++];
     memset(e, 0, sizeof(*e));
-    snprintf(e->instance, sizeof(e->instance), "%s", inst);
+    copy_str(e->instance, sizeof(e->instance), inst);
     e->is_meross = is_meross_hap_name(inst);
     extract_suffix_from_name(inst, e->suffix);
     return e;
@@ -905,7 +914,7 @@ static void mdns_parse_packet(const unsigned char *pkt, size_t len) {
             if (dns_read_name(pkt, len, rdata + 6, rname, sizeof(rname), &dummy) == 0) {
                 mdns_entry_t *e = mdns_get_by_instance(name);
                 if (e) {
-                    snprintf(e->host, sizeof(e->host), "%s", rname);
+                    copy_str(e->host, sizeof(e->host), rname);
                     e->port = (int)port;
                     if (is_meross_hap_name(rname)) e->is_meross = 1;
                     if (!e->suffix[0]) extract_suffix_from_name(rname, e->suffix);
@@ -1391,7 +1400,7 @@ static int cloud_start_post(fetch_purpose_t purpose, const char *base_url, const
 
     /* Strip trailing slash from base_url */
     char clean_base[220];
-    snprintf(clean_base, sizeof(clean_base), "%s", base_url);
+    copy_str(clean_base, sizeof(clean_base), base_url);
     size_t bl = strlen(clean_base);
     while (bl && clean_base[bl - 1] == '/') clean_base[--bl] = '\0';
     int ulen = snprintf(url, sizeof(url), "%s%s", clean_base, path);
@@ -1696,7 +1705,7 @@ static void parse_targets(hub_dev_t *hd, const char *raw) {
         if (*p) *p++ = '\0';
         trim_ws(start);
         if (is_safe_uuid(start)) {
-            snprintf(hd->targets[hd->n_targets++], sizeof(hd->targets[0]), "%s", start);
+            copy_str(hd->targets[hd->n_targets++], sizeof(hd->targets[0]), start);
             dev_ensure(start);
         }
     }
@@ -1775,7 +1784,7 @@ static void on_inv_device(const char *dev, const char *cfg) {
         if (hd->n_targets == 1) {
             int tidx = dev_ensure(hd->targets[0]);
             if (tidx >= 0 && !s_dev[tidx].ip[0]) {
-                snprintf(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), "%s", hd->host);
+                copy_str(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), hd->host);
             }
         } else if (hd->n_targets == 0) {
             hd->use_host_target = 1;
@@ -1785,7 +1794,7 @@ static void on_inv_device(const char *dev, const char *cfg) {
                 snprintf(synth, sizeof(synth), "ip-%s", hd->host);
                 for (char *p = synth; *p; p++) if (*p == '.') *p = '_';
                 tidx = dev_ensure(synth);
-                if (tidx >= 0) snprintf(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), "%s", hd->host);
+                if (tidx >= 0) copy_str(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), hd->host);
             }
         }
     }
@@ -1963,9 +1972,9 @@ static int req_alloc(const char *req_id, const char *hub_id, const char *cmd_nam
         if (!s_reqs[i].used) {
             memset(&s_reqs[i], 0, sizeof(s_reqs[i]));
             s_reqs[i].used = 1;
-            snprintf(s_reqs[i].req_id, sizeof(s_reqs[i].req_id), "%s", req_id ? req_id : "");
-            snprintf(s_reqs[i].hub_id, sizeof(s_reqs[i].hub_id), "%s", hub_id ? hub_id : "");
-            snprintf(s_reqs[i].cmd_name, sizeof(s_reqs[i].cmd_name), "%s", cmd_name ? cmd_name : "");
+            copy_str(s_reqs[i].req_id, sizeof(s_reqs[i].req_id), req_id);
+            copy_str(s_reqs[i].hub_id, sizeof(s_reqs[i].hub_id), hub_id);
+            copy_str(s_reqs[i].cmd_name, sizeof(s_reqs[i].cmd_name), cmd_name);
             s_reqs[i].remaining = count;
             s_reqs[i].ok = 1;
             s_reqs[i].deadline_ms = plg_mono_ms() + REPLY_MS;
@@ -2142,7 +2151,7 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
             int tidx = dev_ensure(hd->targets[i]);
             if (tidx >= 0) {
                 if (hd->n_targets == 1 && hd->host[0] && !s_dev[tidx].ip[0]) {
-                    snprintf(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), "%s", hd->host);
+                    copy_str(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), hd->host);
                 }
                 target_idxs[n_t++] = tidx;
             }
@@ -2154,7 +2163,7 @@ static void handle_command(const char *buf, const plg_msg_t *m) {
             snprintf(synth, sizeof(synth), "ip-%s", hd->host);
             for (char *p = synth; *p; p++) if (*p == '.') *p = '_';
             tidx = dev_ensure(synth);
-            if (tidx >= 0) snprintf(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), "%s", hd->host);
+            if (tidx >= 0) copy_str(s_dev[tidx].ip, sizeof(s_dev[tidx].ip), hd->host);
         }
         if (tidx >= 0) target_idxs[n_t++] = tidx;
     }
