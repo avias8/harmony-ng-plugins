@@ -1,0 +1,79 @@
+{
+  "id": "meross",
+  "name": "Meross",
+  "version": "0.1.0",
+  "platform": "v4-time64",
+  "min_harmony_version": "4.2.0",
+  "author": "Harmony-NG Community",
+  "description": "Control Meross Wi-Fi lights (RGB + tunable white 2700-6500 K, brightness, grouping) and smart plugs 100% locally over your LAN with automatic mDNS discovery. Optional one-time sign-in fetches only your local signing key; passwords are never saved.",
+  "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/meross",
+  "events": ["config_changed"],
+  "entrypoint": "bin/meross",
+  "requires_libs": ["libbearssl.so.0"],
+  "files": ["manifest.json", "bin/meross"],
+  "setup": {
+    "mode": "schema",
+    "title": "Meross Account",
+    "schema": {
+      "version": 1,
+      "title": "Meross Local Setup",
+      "description": "Sign in once to fetch your Meross local LAN signing key and device list. Your email, password, and cloud token are discarded immediately. Runtime control and polling stay 100% on your local network.",
+      "init_action": "status",
+      "sections": [
+        {
+          "title": "Meross Account (One-Time Setup)",
+          "fields": [
+            { "key": "email", "label": "Meross Email", "type": "text", "placeholder": "you@example.com (never saved)" },
+            { "key": "password", "label": "Meross Password", "type": "password", "placeholder": "Used once to fetch your local key (never saved)" },
+            { "key": "key", "label": "Local Key (optional)", "type": "password", "placeholder": "Auto-filled on sign-in, or paste manually for offline use" }
+          ],
+          "actions": [
+            { "id": "connect", "label": "Sign In & Discover", "primary": true },
+            { "id": "discover", "label": "Refresh Local Devices" }
+          ]
+        }
+      ]
+    }
+  },
+  "pairing": {
+    "supported": true,
+    "type": "listen",
+    "requires_host": false,
+    "timeout_s": 30,
+    "title": "Choose Meross devices",
+    "button_label": "Discover",
+    "description": "Fetches your Meross local key once (if email & password are given) and discovers Meross lights and plugs over local LAN mDNS.",
+    "instructions": "Enter your Meross email and password once above, then tap Choose Meross devices (or paste your local key and optional IP address for offline setup). Your password is never saved; all runtime control is 100% local."
+  },
+  "device_definition": {
+    "device_type": "meross",
+    "display_name": "Meross Device",
+    "config_fields": [
+      { "key": "email", "label": "Meross Email", "type": "string", "placeholder": "Needed once — password is never saved" },
+      { "key": "password", "label": "Meross Password", "type": "password", "placeholder": "Needed once — used only to fetch your local LAN key" },
+      { "key": "key", "label": "Local Key (optional)", "type": "password", "placeholder": "Auto-filled on sign-in, or paste manually for offline use" },
+      {
+        "key": "device_id",
+        "label": "Meross device(s)",
+        "type": "string",
+        "placeholder": "Tap Choose Meross devices (tick multiple lights to group)",
+        "picker": { "source": "pairing", "button": "Choose Meross devices" }
+      },
+      { "key": "host", "label": "Manual IP address (optional)", "type": "string", "placeholder": "e.g. 10.0.0.221 (auto-discovered via mDNS when blank)" },
+      { "key": "brightness_step", "label": "Brightness step in percent, per press and per repeat while held", "type": "number", "default": 5 }
+    ],
+    "default_commands": [
+      { "name": "PowerOn", "keyCode": "PLUGIN:meross:PowerOn" },
+      { "name": "PowerOff", "keyCode": "PLUGIN:meross:PowerOff" },
+      { "name": "PowerToggle", "keyCode": "PLUGIN:meross:PowerToggle" },
+      { "name": "Brightness", "keyCode": "PLUGIN:meross:Brightness", "kind": "slider", "stateField": "level", "range": [0, 100] },
+      { "name": "BrightnessUp", "keyCode": "PLUGIN:meross:BrightnessUp" },
+      { "name": "BrightnessDown", "keyCode": "PLUGIN:meross:BrightnessDown" },
+      { "name": "White", "keyCode": "PLUGIN:meross:White", "kind": "slider", "stateField": "color_temp", "range": [2700, 6500] },
+      { "name": "Color", "keyCode": "PLUGIN:meross:Color", "kind": "slider", "stateField": "hue" }
+    ],
+    "optional_commands": [
+      { "name": "Refresh", "keyCode": "PLUGIN:meross:Refresh" }
+    ]
+  }
+}

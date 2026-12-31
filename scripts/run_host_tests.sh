@@ -317,6 +317,13 @@ fi
 build_tv template my_plugin.c test_my_plugin.py -DBURST_MS=3000 -g -fsanitize=address,undefined -fno-sanitize-recover=all
 build_tv onkyo-eiscp onkyo_eiscp.c test_fake_onkyo.py
 build_tv oppo-bluray oppo_bluray.c test_fake_oppo.py -DKEEPALIVE_INTERVAL_MS=2000
+MEROSS=('-DHUB_FETCH="./hub_fetch"' '-DCLOUD_API="http://127.0.0.1:19012"' -DALLOW_INSECURE_CLOUD=1
+    -DHUB_API_PORT=18092 -DMEROSS_PORT=19013 '-DMDNS_ADDR="127.0.0.1"' -DMDNS_PORT=19014
+    -DMDNS_SCAN_MS=300 -DMDNS_COOLDOWN_MS=200 -DHTTP_TIMEOUT_MS=1000
+    -DINVENTORY_MS=400 -DPOLL_ACTIVE_MS=800 -DPOLL_BURST_MS=250 -DPOLL_BURST_FOR_MS=1200
+    -DHEARTBEAT_MS=2500 -DREPORT_GAP_MS=200 -DGATHER_MS=50 -DREPLY_MS=1500
+    '-DFETCH_TIMEOUT_S="3"' -g -fsanitize=address,undefined -fno-sanitize-recover=all)
+build_tv meross meross.c test_fake_meross.py "${MEROSS[@]}"
 build_tv wiim wiim.c test_fake_wiim.py -DHUB_API_PORT=18089 -DINVENTORY_MS=1500 -DSTATE_POLL_MS=700 \
     -DHEARTBEAT_MS=4000 -DOFFLINE_POLL_MS=5000 -DOFFLINE_FAST_MS=1000 -DRETRY_MS=300 -DWIIM_TIMEOUT_MS=800 \
     -DSOURCE_GAP_MS=1000 -DFAIL_FAST_MS=1500 -include "$ROOT/scripts/slow_resolve.h" -DPLG_RESOLVE=slow_resolve

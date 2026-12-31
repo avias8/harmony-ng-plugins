@@ -66,3 +66,4 @@ fire-tv/test_fake_fire_tv.py 6
 ps5-remote 6
 switch2-wake 5
 oppo-bluray/test_fake_oppo.py 3
+meross/test_fake_meross.py 10
