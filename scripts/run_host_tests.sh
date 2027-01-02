@@ -61,6 +61,15 @@ python3 "$ROOT/scripts/check_bd_plugins.py" "$ROOT"
 WORK="${WORK:-$ROOT/build/host_tests}"
 LIB="$WORK/bearssl_host/libbearssl.a"
 mkdir -p "$WORK"
+
+if mine jmgo-n3-ultimate; then
+    echo "[*] jmgo-n3-ultimate virtual-clock simulation"
+    mkdir -p "$ROOT/jmgo-n3-ultimate/build"
+    gcc -std=c99 -Wall -Wextra -Werror -I"$ROOT/common" -I"$ROOT/jmgo-n3-ultimate/vendor" "$ROOT/jmgo-n3-ultimate/tests/test_sim.c" -o "$ROOT/jmgo-n3-ultimate/build/test_sim"
+    "$ROOT/jmgo-n3-ultimate/build/test_sim"
+    timeout 180 python3 "$ROOT/jmgo-n3-ultimate/tests/test_plugin.py"
+fi
+
 if mine openwebif; then
     echo "[*] OpenWebif against a simulated receiver"
     gcc -Wall -Werror -I"$ROOT/common" "$ROOT/openwebif/openwebif.c" -o "$WORK/openwebif"
@@ -74,6 +83,18 @@ if [ "$HOST_GROUP" != rust ] && [ -n "$PLUGINS" ] && [ ! -f "$LIB" ]; then
     (cd "$BEARSSL_DIR" && find src -name '*.c' -print0 | OUT="$WORK/bearssl_host/o" xargs -0 -n 1 -P "$(nproc)" \
         sh -c 'gcc -O2 -Iinc -Isrc -c "$1" -o "$OUT/$(echo "$1" | tr / _).o"' sh)
     ar rcs "$LIB" "$WORK"/bearssl_host/o/*.o
+fi
+
+if mine jmgo-n3-ultimate; then
+    E2E="$WORK/jmgo_remote"
+    rm -rf "$E2E" && mkdir -p "$E2E"
+    gcc -Wall -Wextra -Werror -DATV_DATA_DIR="\"$E2E/data\"" -DATV_STATUS="\"$E2E/status\"" -I"$BEARSSL_DIR/inc" -I"$ROOT/common" "$ROOT/jmgo-n3-ultimate/tests/test_remote.c" "$LIB" -o "$E2E/test_remote"
+    gcc -Wall -Wextra -Werror -DJMGO_TEST_PORT_OVERRIDE -DATV_DATA_DIR="\"$E2E/data\"" -DATV_STATUS="\"$E2E/status\"" \
+        -I"$BEARSSL_DIR/inc" -I"$ROOT/common" "$ROOT/jmgo-n3-ultimate/jmgo.c" "$ROOT/jmgo-n3-ultimate/remote_worker.c" \
+        "$ROOT/jmgo-n3-ultimate/tests/slow_key.c" "$ROOT/jmgo-n3-ultimate/tests/socketpair_ipc.c" "$LIB" \
+        -Wl,--wrap=br_rsa_i31_keygen,--wrap=socket,--wrap=bind,--wrap=sendto -o "$E2E/jmgo"
+    "$E2E/test_remote" fuzz
+    timeout 150 python3 "$ROOT/jmgo-n3-ultimate/tests/test_remote_tls.py" "$E2E/test_remote" "$E2E" "$E2E/jmgo"
 fi
 
 if mine android-tv; then
@@ -122,7 +143,7 @@ if mine ps5-wake; then
     sh -n "$ROOT/ps5-wake/ps5_wake_helper.sh"
     echo "[*] ps5-wake on-demand fake hub_btstack"
     mkdir -p "$WORK/ps5_e2e"
-    gcc -Wall -Werror -DHUB_BTSTACK_SOCK="\"$WORK/ps5_e2e/bt.sock\"" "$ROOT/ps5-wake/ps5_wake.c" -o "$WORK/ps5_wake"
+    gcc -Wall -Werror -DHUB_BTSTACK_SOCK="\"$WORK/ps5_e2e/bt.sock\"" -DHARMONY_SUP="\"$WORK/ps5_e2e/harmony_sup\"" "$ROOT/ps5-wake/ps5_wake.c" -o "$WORK/ps5_wake"
     timeout 60 python3 "$ROOT/ps5-wake/test_ps5_wake_ondemand.py" "$WORK/ps5_wake" "$WORK/ps5_e2e" || {
         echo "--- plugin log ---"; cat "$WORK/ps5_e2e/plugin.log"; exit 1; }
 fi
@@ -185,6 +206,27 @@ if mine apple-tv:self-check; then
 fi
 
 build_tv apple-tv apple_tv.c test_fake_apple_tv.py -Wno-format-truncation
+# INVENTORY_MS: a plugin that used it would read the list so often
+ATV=(-DHUB_API_PORT=18089 -DINVENTORY_MS=1500 -DREPORT_GAP_MS=500 -DHEARTBEAT_MS=2500 -Wno-format-truncation)
+PART=list build_tv apple-tv apple_tv.c test_hub_list.py "${ATV[@]}"
+PART=commands build_tv apple-tv apple_tv.c test_hub_list.py "${ATV[@]}"
+ATV=(-DHUB_API_PORT=18089 -DRETRY_UNIT_MS=100 -DLOST_MS=3000 -DSTEADY_MS=4000 -Wno-format-truncation)
+PART=commands build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}"
+PART=states build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DQUIET_MS=3000
+PART=loss build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DQUIET_MS=3000
+PART=waits build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DQUIET_MS=3000
+PART=dead build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DQUIET_MS=3000
+PART=many build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DQUIET_MS=3000
+PART=slow build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DQUIET_MS=3000
+PART=missed build_tv apple-tv apple_tv.c test_power.py -DHUB_API_PORT=18089 -DSTEADY_MS=1000 -Wno-format-truncation
+PART=mute build_tv apple-tv apple_tv.c test_power.py -DHUB_API_PORT=18089 -DSTEADY_MS=1000 -Wno-format-truncation
+PART=silent build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DMUTE_UNIT_MS=100
+ATV=(-DHUB_API_PORT=18089 -DRETRY_UNIT_MS=100 -DLOST_MS=12000 -DSTEADY_MS=1000 -DQUIET_MS=6000 -Wno-format-truncation)
+PART=numbers255 build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DXID_FIRST=244
+PART=numbers65408 build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DXID_FIRST=65397
+PART=numbers65535 build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DXID_FIRST=65524
+PART=numbers2147483648 build_tv apple-tv apple_tv.c test_power.py "${ATV[@]}" -DXID_FIRST=2147483637
+PART=leaks build_tv apple-tv apple_tv.c test_power.py -DHUB_API_PORT=18089 -DRETRY_UNIT_MS=1 -DSTEADY_MS=0 -Wno-format-truncation
 build_tv sony-bravia sony_bravia.c test_fake_bravia.py -DBRAVIA_PORT=18080 -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DBRAVIA_STATE_INTERVAL_MS=1200 -DBRAVIA_OFFLINE_MAX_MS=4000
 build_tv sony-audio sony_audio.c test_fake_sony_audio.py -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DPOLL_ACTIVE_MS=300 -DPOLL_IDLE_MS=300 -DSOUND_POLL_MS=300 -DMIN_REPORT_GAP_MS=250 -DOFFLINE_RETRY_MS=1500
 build_tv sony-bravia-theatre sony_bravia_theatre.c test_fake_quad.py
@@ -235,6 +277,7 @@ if mine sonos-upnp:self-check; then
     echo "[*] sonos-upnp self-check"
     gcc -Wall -Werror -Wno-unused-function -I"$ROOT/common" "$ROOT/sonos-upnp/test_sonos_upnp.c" -o "$WORK/sonos_upnp_selfcheck"
     "$WORK/sonos_upnp_selfcheck"
+    (cd "$ROOT/sonos-upnp" && python3 -B -m unittest test_browser)
 fi
 build_tv sonos-upnp sonos_upnp.c test_fake_sonos.py -DSONOS_TIMEOUT_MS=1000 '-DSSDP_ADDR="127.0.0.1"' \
     -DSSDP_PORT=19900 -DSSDP_WAIT_MS=600 -include "$ROOT/scripts/slow_resolve.h" -DPLG_RESOLVE=slow_resolve
@@ -305,7 +348,7 @@ fi
 # With the sanitizers: the fake Hub also sends broken messages
 build_tv template my_plugin.c test_my_plugin.py -DBURST_MS=3000 -g -fsanitize=address,undefined -fno-sanitize-recover=all
 build_tv onkyo-eiscp onkyo_eiscp.c test_fake_onkyo.py
-build_tv oppo-bluray oppo_bluray.c test_fake_oppo.py -DKEEPALIVE_INTERVAL_MS=2000
+build_tv oppo-bluray oppo_bluray.c test_fake_oppo.py -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DKEEPALIVE_INTERVAL_MS=2000 -DPROBE_RETRY_MS=400 -DPROBE_RETRY_MAX_MS=1500 -DEVENT_ASK_MS=300 -DEVENT_REPORT_MS=800
 build_tv wiim wiim.c test_fake_wiim.py -DHUB_API_PORT=18089 -DINVENTORY_MS=1500 -DSTATE_POLL_MS=700 \
     -DHEARTBEAT_MS=4000 -DOFFLINE_POLL_MS=5000 -DOFFLINE_FAST_MS=1000 -DRETRY_MS=300 -DWIIM_TIMEOUT_MS=800 \
     -DSOURCE_GAP_MS=1000 -DFAIL_FAST_MS=1500 -include "$ROOT/scripts/slow_resolve.h" -DPLG_RESOLVE=slow_resolve
@@ -317,6 +360,26 @@ PART=keys build_tv eversolo eversolo.c test_fake_eversolo.py "${EVERSOLO[@]}"
 PART=song build_tv eversolo eversolo.c test_fake_eversolo.py "${EVERSOLO[@]}"
 build_tv yamaha-musiccast yamaha_musiccast.c test_fake_yamaha.py -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DREPORT_MIN_GAP_MS=200 -DPOLL_ACTIVE_MS=30000 -DPOLL_IDLE_MS=30000 -DOFFLINE_RETRY_MS=1500
 build_tv denon-avr denon_avr.c test_fake_denon.py -DHUB_API_PORT=18089 -DINVENTORY_MS=400 -DREPORT_MIN_GAP_MS=200 -DREPORT_SETTLE_MS=50 -DHTTP_POLL_ACTIVE_MS=300 -DHTTP_POLL_IDLE_MS=1000 -DCMD_ONLY_IDLE_MS=400
+EPSON=(-DHUB_API_PORT=18089 -DINVENTORY_MS=300 -DPOLL_MS=600 -DBURST_POLL_MS=250 -DBURST_MS=3000 -DREPORT_GAP_MS=150
+    -DSTILL_MS=400 -DCOOL_WAIT_MS=8000 -DHEARTBEAT_MS=2500 -DESCVP_PORT=19629 -DWEB_PORT=19080
+    '-DEP_WOL_BCAST="127.0.0.1"' -DEP_WOL_PORT=19009 -DWAKE_WAIT_MS=6000 -DWAKE_RETRY_MS=400 -DCMD_HOLD_MS=1000)
+build_tv epson-projector epson_projector.c test_fake_epson.py "${EPSON[@]}" -DADHOC_IDLE_MS=1500
+build_tv epson-projector epson_projector.c test_fake_epson_web.py "${EPSON[@]}" -DADHOC_IDLE_MS=1500
+build_tv epson-projector epson_projector.c test_fake_epson_rules.py "${EPSON[@]}" -DADHOC_IDLE_MS=1500
+if mine epson-projector:review; then
+    echo "[*] epson-projector review points against a fake device"
+    gcc -Wall -Werror -I"$ROOT/common" -I"$BEARSSL_DIR/inc" "${EPSON[@]}" -DADHOC_IDLE_MS=20000 "$ROOT/epson-projector/epson_projector.c" "$LIB" -o "$WORK/epson-projector_long"
+    rm -rf "$WORK/epson-projector_review"
+    timeout 400 python3 "$ROOT/epson-projector/test_fake_epson_review.py" "$WORK/epson-projector_long" "$WORK/epson-projector_review" || {
+        echo "--- plugin logs ---"; tail -n 60 "$WORK"/epson-projector_review/*/plugin.log 2>/dev/null; exit 1; }
+fi
+if mine epson-projector:round2; then
+    echo "[*] epson-projector second review points and the command matrix against a fake device"
+    gcc -Wall -Werror -I"$ROOT/common" -I"$BEARSSL_DIR/inc" "${EPSON[@]}" -DADHOC_IDLE_MS=20000 "$ROOT/epson-projector/epson_projector.c" "$LIB" -o "$WORK/epson-projector_long2"
+    rm -rf "$WORK/epson-projector_round2"
+    timeout 400 python3 "$ROOT/epson-projector/test_fake_epson_round2.py" "$WORK/epson-projector_long2" "$WORK/epson-projector_round2" || {
+        echo "--- plugin logs ---"; tail -n 60 "$WORK"/epson-projector_round2/*/plugin.log 2>/dev/null; exit 1; }
+fi
 if mine xbox; then
     echo "[*] xbox self-check"
     gcc -Wall -Werror -Wno-unused-function -I"$BEARSSL_DIR/inc" -I"$ROOT/common" "$ROOT/xbox/test_xbox.c" "$LIB" -o "$WORK/xbox_selfcheck"
