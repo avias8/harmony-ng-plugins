@@ -198,12 +198,55 @@
       }
     },
     {
+      "id": "epson-projector",
+      "name": "Epson Projector",
+      "version": "0.1.2",
+      "min_harmony_version": "4.1.0",
+      "author": "Meir Miyara",
+      "description": "Control Epson projectors over the network (PJLink, ESC/VP.net, Web Control): power, inputs, AV mute and Wake-on-LAN, with live power, input and mute state.",
+      "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/epson-projector",
+      "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/epson-projector-v0.1.2/epson-projector-plugin-v4-time64.tar.gz",
+      "sha256": "7f5083ecc756f412f9417a4c86d748fff0fbab3a897fb2cb54b61221998f07fb",
+      "platform": "v4-time64",
+      "unpacked_bytes": 68342,
+      "next": [
+        {
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/epson-projector-v0.1.2/epson-projector-plugin-linux-arm64.tar.gz",
+          "sha256": "7c5bba31778a3f9da3c6296b3daf0643208ad36836504aecd35bc930b6401a25",
+          "min_harmony_version": "4.1.0",
+          "platform": "linux-arm64",
+          "unpacked_bytes": 158328
+        },
+        {
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/epson-projector-v0.1.2/epson-projector-plugin-linux-armhf.tar.gz",
+          "sha256": "4ee7c7c064048f3019c9c2d3c7fd9e3b48a98c431052ee57afa7e1b819fae6ec",
+          "min_harmony_version": "4.1.0",
+          "platform": "linux-armhf",
+          "unpacked_bytes": 145672
+        },
+        {
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/epson-projector-v0.1.2/epson-projector-plugin-linux-x86_64.tar.gz",
+          "sha256": "70c4d81b4db7087e5f61047921811211d4d7a721dafd6207480caed9c9bd6309",
+          "min_harmony_version": "4.1.0",
+          "platform": "linux-x86_64",
+          "unpacked_bytes": 150185
+        }
+      ],
+      "device_definition": {
+        "device_type": "projector",
+        "display_name": "Epson Projector"
+      }
+    },
+    {
       "id": "eversolo",
       "name": "Eversolo",
       "version": "0.1.0",
       "min_harmony_version": "4.0.0",
-      "author": "guyp2k",
-      "description": "Eversolo streamers (tested on DMP-A6, DMP-A8 Gen 2 and DMP-A10) over their local HTTP API: Wake-on-LAN and power off, play, pause, skip, volume keys that go on while held, mute, inputs, screen on and off, navigation keys, and the device's state (playing, volume, mute, input, and the song of its own player).",
+      "author": "Meir Miyara",
+      "description": "Eversolo streamers (written for DMP-A6, DMP-A8 Gen 2 and DMP-A10) over their local HTTP API: Wake-on-LAN and power off, play, pause, skip, volume keys that go on while held, mute, inputs, screen on and off, navigation keys, and the device's state (playing, volume, mute, input, and the song of its own player).",
       "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/eversolo",
       "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.0/eversolo-plugin.tar.gz",
       "sha256": "57c77a873282be3177b828d46f1f8ee7c11e889856a00d55c9750df5b0e23f4b",
@@ -216,12 +259,12 @@
           "platform": "v4-time64"
         },
         {
-          "version": "0.1.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.1/eversolo-plugin-v4-time64.tar.gz",
-          "sha256": "5a17f343e3ba8a1d4cb55d047519b002fb76c7bf46d5dc5c50e9b783c87e66cf",
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.2/eversolo-plugin-v4-time64.tar.gz",
+          "sha256": "56542a9d63dd96bdc8a3f37226e1315777be6772e836046fa2e46627dea29107",
           "min_harmony_version": "4.0.1",
           "platform": "v4-time64",
-          "unpacked_bytes": 79680
+          "unpacked_bytes": 50887
         },
         {
           "version": "0.1.0",
@@ -231,12 +274,12 @@
           "platform": "linux-arm64"
         },
         {
-          "version": "0.1.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.1/eversolo-plugin-linux-arm64.tar.gz",
-          "sha256": "d574cbb231f7eca6be94f84bf1a3ea0b759e032285e1b139eebad44f7d97e906",
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.2/eversolo-plugin-linux-arm64.tar.gz",
+          "sha256": "5f2ee8664128447010635b91f7cc1526cc2b23131aa1257fab3e5a248cdef538",
           "min_harmony_version": "4.0.1",
           "platform": "linux-arm64",
-          "unpacked_bytes": 145960
+          "unpacked_bytes": 145967
         },
         {
           "version": "0.1.0",
@@ -246,12 +289,12 @@
           "platform": "linux-armhf"
         },
         {
-          "version": "0.1.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.1/eversolo-plugin-linux-armhf.tar.gz",
-          "sha256": "8256ec61a70c67f31bb2331fa7f90bf7dfc02fe3a6c41bdbe9c7fbb18cc8a6f2",
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.2/eversolo-plugin-linux-armhf.tar.gz",
+          "sha256": "9a01b3f8f419a5e254a7566778e52ff8383e6ec525c0b27b57f1bc9131a98fc4",
           "min_harmony_version": "4.0.1",
           "platform": "linux-armhf",
-          "unpacked_bytes": 129208
+          "unpacked_bytes": 129215
         },
         {
           "version": "0.1.0",
@@ -261,12 +304,12 @@
           "platform": "linux-x86_64"
         },
         {
-          "version": "0.1.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.1/eversolo-plugin-linux-x86_64.tar.gz",
-          "sha256": "a3b25cdf744c7454c4ce39c35d503a4aec0a44e1f2a807fec72b17eddcb0df82",
+          "version": "0.1.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/eversolo-v0.1.2/eversolo-plugin-linux-x86_64.tar.gz",
+          "sha256": "c9a8a9d462a9f080af7d76deb7b14cdcd3b4dcb403e6ad6e3a938ab266277efd",
           "min_harmony_version": "4.0.1",
           "platform": "linux-x86_64",
-          "unpacked_bytes": 133721
+          "unpacked_bytes": 133728
         }
       ],
       "device_definition": {
@@ -493,6 +536,49 @@
             "keyCode": "PLUGIN:insignia-fire-tv:YouTube"
           }
         ]
+      }
+    },
+    {
+      "id": "jmgo-n3-ultimate",
+      "name": "JMGO N3 Ultimate (BLE + LAN)",
+      "version": "0.3.3",
+      "min_harmony_version": "4.1.0",
+      "author": "ChronosWing",
+      "description": "Native BLE wake, TCP power-off, and paired Google TV Remote v2 direct HDMI1/HDMI2. No ADB or separate Android TV plugin required.",
+      "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/jmgo-n3-ultimate",
+      "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/jmgo-n3-ultimate-v0.3.3/jmgo-n3-ultimate-plugin-v4-time64.tar.gz",
+      "sha256": "5d7233c6784df92f6bd2639e11ff98157fc625f2cecdcfb41f3b92e0ef12b21a",
+      "platform": "v4-time64",
+      "unpacked_bytes": 59428,
+      "next": [
+        {
+          "version": "0.3.3",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/jmgo-n3-ultimate-v0.3.3/jmgo-n3-ultimate-plugin-linux-arm64.tar.gz",
+          "sha256": "7ef371bf55cceaa0c104a910b422118cf7cc3533afe3b726516e56f5e3b6f565",
+          "min_harmony_version": "4.1.0",
+          "platform": "linux-arm64",
+          "unpacked_bytes": 190214
+        },
+        {
+          "version": "0.3.3",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/jmgo-n3-ultimate-v0.3.3/jmgo-n3-ultimate-plugin-linux-armhf.tar.gz",
+          "sha256": "52090aeb805c3e4fa5e681e36d6f843a3688e704dc810a46ddea83443d7930d3",
+          "min_harmony_version": "4.1.0",
+          "platform": "linux-armhf",
+          "unpacked_bytes": 173454
+        },
+        {
+          "version": "0.3.3",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/jmgo-n3-ultimate-v0.3.3/jmgo-n3-ultimate-plugin-linux-x86_64.tar.gz",
+          "sha256": "273f246ae63d1090120e286316ea3a87a71e7c02b8afd52ca3b269c126400fe6",
+          "min_harmony_version": "4.1.0",
+          "platform": "linux-x86_64",
+          "unpacked_bytes": 190263
+        }
+      ],
+      "device_definition": {
+        "device_type": "jmgo_n3_ultimate",
+        "display_name": "JMGO N3 Ultimate"
       }
     },
     {
@@ -866,39 +952,39 @@
     {
       "id": "oppo-bluray",
       "name": "OPPO / Magnetar Blu-ray IP Control",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "min_harmony_version": "4.0.1",
       "author": "residualimages",
-      "description": "TCP/IP network control for OPPO Digital (UDP-20X, BDP-10X, BDP-9X, BDP-83) and Magnetar (UDP800/UDP900) Blu-ray players.",
+      "description": "TCP/IP network control and two-way power state reporting for OPPO Digital (UDP-20X, BDP-10X, BDP-9X, BDP-83) and Magnetar (UDP800/UDP900) Blu-ray players.",
       "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/oppo-bluray",
-      "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.0.0/oppo-bluray-plugin-v4-time64.tar.gz",
-      "sha256": "c355d7f0d12547a1512aafce8f00db1fd97adeb6ef24d7d3b4486d18e2b05a9c",
+      "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.1.0/oppo-bluray-plugin-v4-time64.tar.gz",
+      "sha256": "7acb522a2d8f42f1361c35d07126feda0d9ef02aa92c5331d8328108035a0428",
       "platform": "v4-time64",
-      "unpacked_bytes": 72852,
+      "unpacked_bytes": 44262,
       "next": [
         {
-          "version": "1.0.0",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.0.0/oppo-bluray-plugin-linux-arm64.tar.gz",
-          "sha256": "700060184faf2aad7ef7bc3088097b12a354ac0db1bd08355393d05167f4d7c8",
+          "version": "1.1.0",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.1.0/oppo-bluray-plugin-linux-arm64.tar.gz",
+          "sha256": "e7395dc37a68df3f60229d6454a14697f4644edc8e0497e61fa3434ce183b24a",
           "min_harmony_version": "4.0.1",
           "platform": "linux-arm64",
-          "unpacked_bytes": 117758
+          "unpacked_bytes": 138420
         },
         {
-          "version": "1.0.0",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.0.0/oppo-bluray-plugin-linux-armhf.tar.gz",
-          "sha256": "deed7636e75a4f379cafd308073fc336ab8117cedf9bae689369c7b39f05f797",
+          "version": "1.1.0",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.1.0/oppo-bluray-plugin-linux-armhf.tar.gz",
+          "sha256": "29728d8c7108f89b4faebdacbf530a56146273e226bbad678ec5a3f0de3bbeee",
           "min_harmony_version": "4.0.1",
           "platform": "linux-armhf",
-          "unpacked_bytes": 101022
+          "unpacked_bytes": 121668
         },
         {
-          "version": "1.0.0",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.0.0/oppo-bluray-plugin-linux-x86_64.tar.gz",
-          "sha256": "345aa95e50dddba38a4b08a2f04ba4f056266320c95685bcb3d65906a6ae8909",
+          "version": "1.1.0",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/oppo-bluray-v1.1.0/oppo-bluray-plugin-linux-x86_64.tar.gz",
+          "sha256": "e643a8561258d9f44a9e8756f71fea0cff07ecec072b9c0974dcce7836ca76f6",
           "min_harmony_version": "4.0.1",
           "platform": "linux-x86_64",
-          "unpacked_bytes": 105519
+          "unpacked_bytes": 126189
         }
       ],
       "device_definition": {
@@ -1292,10 +1378,26 @@
           "unpacked_bytes": 146042
         },
         {
+          "version": "1.5.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/ps5-wake-v1.5.1/ps5-wake-plugin-v4-time64.tar.gz",
+          "sha256": "c54525602af7bbb50ee45ec182086c139dab1a8444faa373259b38066a42bc88",
+          "min_harmony_version": "4.0.1",
+          "platform": "v4-time64",
+          "unpacked_bytes": 31105
+        },
+        {
           "version": "1.5.0",
           "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/ps5-wake-v1.5.0/ps5-wake-plugin-linux-arm64.tar.gz",
           "sha256": "78fd93831718693e61c32669a821f5ad9b0d9a0c21613080e07554aa15064e27",
           "min_harmony_version": "4.0.0",
+          "platform": "linux-arm64",
+          "unpacked_bytes": 133872
+        },
+        {
+          "version": "1.5.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/ps5-wake-v1.5.1/ps5-wake-plugin-linux-arm64.tar.gz",
+          "sha256": "aec7247100988df035ecd822448dd61127d1d6a1e655927ffe05f60c1975d48f",
+          "min_harmony_version": "4.0.1",
           "platform": "linux-arm64",
           "unpacked_bytes": 133872
         },
@@ -1308,10 +1410,26 @@
           "unpacked_bytes": 108580
         },
         {
+          "version": "1.5.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/ps5-wake-v1.5.1/ps5-wake-plugin-linux-armhf.tar.gz",
+          "sha256": "874c1af3a7ae7fc15d708dbb28957c173eae4b4b5c0d485c810656b1bc11db16",
+          "min_harmony_version": "4.0.1",
+          "platform": "linux-armhf",
+          "unpacked_bytes": 108580
+        },
+        {
           "version": "1.5.0",
           "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/ps5-wake-v1.5.0/ps5-wake-plugin-linux-x86_64.tar.gz",
           "sha256": "de8441f54a362bae323f8fa8f32bbbf6d8c0c11039c2da83ee15be5b063109bd",
           "min_harmony_version": "4.0.0",
+          "platform": "linux-x86_64",
+          "unpacked_bytes": 121689
+        },
+        {
+          "version": "1.5.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/ps5-wake-v1.5.1/ps5-wake-plugin-linux-x86_64.tar.gz",
+          "sha256": "757d2cb3c6411536b141e337a9d82074568b59aae1f7a8c04e7cf577202c9a75",
+          "min_harmony_version": "4.0.1",
           "platform": "linux-x86_64",
           "unpacked_bytes": 121689
         }
@@ -1461,12 +1579,12 @@
           "platform": "v4-time64"
         },
         {
-          "version": "1.0.3",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.3/samsung-soundbar-plugin-v4-time64.tar.gz",
-          "sha256": "f39080280d7ce8bdd22bc33061e25ef7a65b49777b757706314845fd72b6548a",
+          "version": "1.0.5",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.5/samsung-soundbar-plugin-v4-time64.tar.gz",
+          "sha256": "9df6a0943516bb731d9b2fe9177acb3887a9fb06e96ff776b66fca18aae94e8c",
           "min_harmony_version": "4.0.1",
           "platform": "v4-time64",
-          "unpacked_bytes": 159708
+          "unpacked_bytes": 122750
         },
         {
           "version": "1.0.1",
@@ -1476,12 +1594,12 @@
           "platform": "linux-arm64"
         },
         {
-          "version": "1.0.3",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.3/samsung-soundbar-plugin-linux-arm64.tar.gz",
-          "sha256": "ddadc9e8d66bd6e9dc2c4de06aac6f1f0ecd3b3f70cd99425b89fb478285dc16",
+          "version": "1.0.5",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.5/samsung-soundbar-plugin-linux-arm64.tar.gz",
+          "sha256": "4225b2024de420bc0cfb7b935b6856716d4af4316aa9c927f2aa8af80d488a50",
           "min_harmony_version": "4.0.1",
           "platform": "linux-arm64",
-          "unpacked_bytes": 286262
+          "unpacked_bytes": 286320
         },
         {
           "version": "1.0.1",
@@ -1491,12 +1609,12 @@
           "platform": "linux-armhf"
         },
         {
-          "version": "1.0.3",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.3/samsung-soundbar-plugin-linux-armhf.tar.gz",
-          "sha256": "684b531f03bc1300dbbe65328c943fa05532f32c332cecc0ba637f49f8c9a5b9",
+          "version": "1.0.5",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.5/samsung-soundbar-plugin-linux-armhf.tar.gz",
+          "sha256": "f82a7622335c5d40e20efc640acbbc1687fc2730f7e4e3c0538503b698ecb52b",
           "min_harmony_version": "4.0.1",
           "platform": "linux-armhf",
-          "unpacked_bytes": 261302
+          "unpacked_bytes": 261360
         },
         {
           "version": "1.0.1",
@@ -1506,12 +1624,12 @@
           "platform": "linux-x86_64"
         },
         {
-          "version": "1.0.3",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.3/samsung-soundbar-plugin-linux-x86_64.tar.gz",
-          "sha256": "02654db7d4a11479e222da903e368567e1cb9bbc04a743115756cdcb32d49f98",
+          "version": "1.0.5",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/samsung-soundbar-v1.0.5/samsung-soundbar-plugin-linux-x86_64.tar.gz",
+          "sha256": "6eaa78fbfef2b7e9ed5059c4278b872159d3f81f484173166690c1a260a9fef5",
           "min_harmony_version": "4.0.1",
           "platform": "linux-x86_64",
-          "unpacked_bytes": 286351
+          "unpacked_bytes": 286409
         }
       ],
       "device_definition": {
@@ -1698,12 +1816,28 @@
           "unpacked_bytes": 83160
         },
         {
+          "version": "0.3.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/sonos-upnp-v0.3.1/sonos-upnp-plugin-v4-time64.tar.gz",
+          "sha256": "daa2ded6b72757f4faabebb8b34e271184c788592a58d3a0e99d361ffb313d2d",
+          "min_harmony_version": "4.0.1",
+          "platform": "v4-time64",
+          "unpacked_bytes": 81540
+        },
+        {
           "version": "0.2.0",
           "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/sonos-upnp-v0.2.0/sonos-upnp-plugin-linux-arm64.tar.gz",
           "sha256": "0de39df2482e7cb92b91777f7a3ee5281c09fd80d9aaf111d6c3f0b7f74bc55b",
           "min_harmony_version": "4.0.0",
           "platform": "linux-arm64",
           "unpacked_bytes": 168978
+        },
+        {
+          "version": "0.3.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/sonos-upnp-v0.3.1/sonos-upnp-plugin-linux-arm64.tar.gz",
+          "sha256": "ff1ba0d96671fcf801456bfee95200ad58ede05762bcbe10237a71b22f56e79b",
+          "min_harmony_version": "4.0.1",
+          "platform": "linux-arm64",
+          "unpacked_bytes": 177244
         },
         {
           "version": "0.2.0",
@@ -1714,12 +1848,28 @@
           "unpacked_bytes": 148114
         },
         {
+          "version": "0.3.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/sonos-upnp-v0.3.1/sonos-upnp-plugin-linux-armhf.tar.gz",
+          "sha256": "e5ad3609912f8412cafcc8b1232428e7aa19d22d3715241c81f3168c259bd875",
+          "min_harmony_version": "4.0.1",
+          "platform": "linux-armhf",
+          "unpacked_bytes": 156380
+        },
+        {
           "version": "0.2.0",
           "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/sonos-upnp-v0.2.0/sonos-upnp-plugin-linux-x86_64.tar.gz",
           "sha256": "2b07d65842e5797e6a4b215e81aae67f152bf53e777f26f45c70c812b3b3c1ce",
           "min_harmony_version": "4.0.0",
           "platform": "linux-x86_64",
           "unpacked_bytes": 160859
+        },
+        {
+          "version": "0.3.1",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/sonos-upnp-v0.3.1/sonos-upnp-plugin-linux-x86_64.tar.gz",
+          "sha256": "95e0736a1bc0b9d391e9310d1ef2ff81b14d537ac4cb11ede4fc6dd032f35dfe",
+          "min_harmony_version": "4.0.1",
+          "platform": "linux-x86_64",
+          "unpacked_bytes": 165029
         }
       ],
       "device_definition": {
@@ -2135,43 +2285,43 @@
       "name": "Weather",
       "version": "1.0.0",
       "min_harmony_version": "4.1.0",
-      "author": "guyp2k",
+      "author": "Meir Miyara",
       "description": "The weather of a town from Open-Meteo (free, no account), for the Weather app on the touchscreen remotes: now, the next 6 hours and the next 5 days. The Hub sends the town's rounded position to open-meteo.com four times an hour.",
       "homepage": "https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/weather",
       "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.0/weather-plugin.tar.gz",
       "sha256": "9adf94e882cbbb6892fab4b930818bf9b3576c5952b9db01af13ab68592447c3",
       "next": [
         {
-          "version": "1.0.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.1/weather-plugin-v4-time64.tar.gz",
-          "sha256": "bcb4dd9f43e3d28d2248ec598ee5bbd245214b360fa7c41b6fbfa92a8b752b1f",
+          "version": "1.0.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.2/weather-plugin-v4-time64.tar.gz",
+          "sha256": "15a839a6d29bdd1fb518a59a6520a594a05a6334432ece786fd0208e46eab95a",
           "min_harmony_version": "4.1.0",
           "platform": "v4-time64",
-          "unpacked_bytes": 76708
+          "unpacked_bytes": 39805
         },
         {
-          "version": "1.0.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.1/weather-plugin-linux-arm64.tar.gz",
-          "sha256": "3d6d7ca47451693ae252161b1e8b022a87c3c2f77733017abb18134eb8f76fe5",
+          "version": "1.0.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.2/weather-plugin-linux-arm64.tar.gz",
+          "sha256": "3487db415497beb7fced1ca620d17a338e754f8950e142a32925b306d3b5d772",
           "min_harmony_version": "4.1.0",
           "platform": "linux-arm64",
-          "unpacked_bytes": 109338
+          "unpacked_bytes": 109427
         },
         {
-          "version": "1.0.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.1/weather-plugin-linux-armhf.tar.gz",
-          "sha256": "633e1002acea217b3f1cb635aa16e89cbe3e693073519ee0613d69901aa8aacb",
+          "version": "1.0.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.2/weather-plugin-linux-armhf.tar.gz",
+          "sha256": "c39327babbad594c146ded6bcbb9e98d51863c08c7a331134d119e5689cbe0a2",
           "min_harmony_version": "4.1.0",
           "platform": "linux-armhf",
-          "unpacked_bytes": 92586
+          "unpacked_bytes": 92675
         },
         {
-          "version": "1.0.1",
-          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.1/weather-plugin-linux-x86_64.tar.gz",
-          "sha256": "7fb3cad68a128f235de6f4516a16c7a2b867ca34a76ca67b26bf43a4ce79df69",
+          "version": "1.0.2",
+          "download_url": "https://github.com/Harmony-NG/harmony-ng-plugins/releases/download/weather-v1.0.2/weather-plugin-linux-x86_64.tar.gz",
+          "sha256": "fc423526abaf824cf0b74a6b887088c4d19e4ba25957a09548531ad5233594c8",
           "min_harmony_version": "4.1.0",
           "platform": "linux-x86_64",
-          "unpacked_bytes": 97107
+          "unpacked_bytes": 97196
         }
       ],
       "device_definition": {
