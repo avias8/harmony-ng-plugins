@@ -232,6 +232,18 @@ jobs:
             exit 1
           fi
 
+      - name: Upload rebuilt fork binaries (temporary)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fork-rebuilt-bins
+          path: |
+            apple-tv/bin/apple_tv
+            insignia-fire-tv/bin/insignia_fire_tv
+            sony-audio/bin/sony_audio
+            webman-ps3/bin/webman_ps3
+          if-no-files-found: ignore
+
       - name: Check binaries are MIPS
         run: |
           for f in */bin/*; do
